@@ -2,6 +2,10 @@ import { useState, useEffect } from 'react';
 import type {
   UserAccount,
   NotificationItem,
+  Complaint,
+  ServiceBooking,
+  ScoreTicket,
+  PlatformRules,
 } from './types';
 import { db } from './utils/storage';
 import { AuthScreen } from './AuthScreen';
@@ -105,12 +109,21 @@ export function App() {
   };
 
   const handleDeleteSavedAccount = (userId: string) => {
+    setUsers((prev) => prev.filter((u) => u.id !== userId));
     setDeviceAccountIds((prev) => prev.filter((id) => id !== userId));
     if (defaultUserId === userId) setDefaultUserId(null);
     if (activeUserId === userId) {
       const remaining = deviceAccountIds.filter((id) => id !== userId);
       setActiveUserId(remaining[0] || null);
     }
+  };
+
+  const handleDeleteAllAccounts = () => {
+    setUsers([]);
+    setDeviceAccountIds([]);
+    setDefaultUserId(null);
+    setActiveUserId(null);
+    setShowAccountModal(false);
   };
 
   const handleUpdateProfile = (updated: UserAccount) => {
@@ -194,7 +207,17 @@ export function App() {
 
   const handleToggleDriverGps = (active: boolean) => {
     if (!activeUser) return;
-    setUsers((prev) => prev.map((u) => (u.id === activeUser.id ? { ...u, gpsActive: active } : u)));
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === activeUser.id
+          ? {
+              ...u,
+              gpsActive: active,
+              ...(active ? {} : { gpsLat: undefined, gpsLng: undefined, gpsUpdatedAt: undefined }),
+            }
+          : u
+      )
+    );
     if (active) {
       const impactedResidents = users.filter(
         (u) => u.role === 'resident' && u.assignedDriverEmail?.toLowerCase() === activeUser.email.toLowerCase()
@@ -207,6 +230,18 @@ export function App() {
         });
       });
     }
+  };
+
+  const handleUpdateDriverLocation = (lat: number, lng: number) => {
+    if (!activeUser) return;
+    const updatedAt = new Date().toLocaleTimeString();
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === activeUser.id
+          ? { ...u, gpsActive: true, gpsLat: lat, gpsLng: lng, gpsUpdatedAt: updatedAt }
+          : u
+      )
+    );
   };
 
   const handleGradeResident = (residentEmail: string, score: number) => {
@@ -246,6 +281,8 @@ export function App() {
         users={users}
         onLoginSuccess={handleLoginSuccess}
         onRegisterSuccess={handleRegisterSuccess}
+        onDeleteUser={handleDeleteSavedAccount}
+        onDeleteAllUsers={handleDeleteAllAccounts}
       />
     );
   }
@@ -324,6 +361,7 @@ export function App() {
           rules={rules}
           theme={theme}
           onToggleDriverGps={handleToggleDriverGps}
+          onUpdateDriverLocation={handleUpdateDriverLocation}
           onGradeResident={handleGradeResident}
           onAddComplaint={handleAddComplaint}
           onUpdateProfile={handleUpdateProfile}
@@ -373,6 +411,7 @@ export function App() {
           }}
           onSetDefault={(id) => setDefaultUserId(id)}
           onDeleteSavedAccount={handleDeleteSavedAccount}
+          onDeleteAllAccounts={handleDeleteAllAccounts}
           onAddNewAccount={() => {
             setShowAccountModal(false);
             setActiveUserId(null);

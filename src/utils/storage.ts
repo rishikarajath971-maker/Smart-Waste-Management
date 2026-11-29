@@ -25,7 +25,58 @@ const KEYS = {
   TICKETS: 'blr_waste_tickets',
   RULES: 'blr_waste_rules',
   THEME: 'blr_waste_theme',
+  DEMO_CLEARED_FLAG: 'blr_demo_and_logins_cleared_v2',
 };
+
+const DEMO_COMPLAINT_IDS = new Set(['CMP-1001']);
+const DEMO_BOOKING_IDS = new Set(['PKP-2001']);
+const DEMO_NOTIFICATION_IDS = new Set(['n-1', 'n-2']);
+
+function purgeDemoDataOnce(): void {
+  if (typeof localStorage === 'undefined') return;
+  if (localStorage.getItem(KEYS.DEMO_CLEARED_FLAG) === 'true') return;
+
+  try {
+    // Clear all existing logins and saved device accounts
+    localStorage.setItem(KEYS.USERS, JSON.stringify([]));
+    localStorage.setItem(KEYS.DEVICE_ACCOUNTS, JSON.stringify([]));
+    localStorage.removeItem(KEYS.ACTIVE_USER_ID);
+    localStorage.removeItem(KEYS.DEFAULT_USER_ID);
+
+    const rawComplaints = localStorage.getItem(KEYS.COMPLAINTS);
+    if (rawComplaints) {
+      const parsed = JSON.parse(rawComplaints) as Complaint[];
+      localStorage.setItem(
+        KEYS.COMPLAINTS,
+        JSON.stringify(parsed.filter((c) => !DEMO_COMPLAINT_IDS.has(c.id)))
+      );
+    }
+
+    const rawBookings = localStorage.getItem(KEYS.BOOKINGS);
+    if (rawBookings) {
+      const parsed = JSON.parse(rawBookings) as ServiceBooking[];
+      localStorage.setItem(
+        KEYS.BOOKINGS,
+        JSON.stringify(parsed.filter((b) => !DEMO_BOOKING_IDS.has(b.id)))
+      );
+    }
+
+    const rawNotifications = localStorage.getItem(KEYS.NOTIFICATIONS);
+    if (rawNotifications) {
+      const parsed = JSON.parse(rawNotifications) as NotificationItem[];
+      localStorage.setItem(
+        KEYS.NOTIFICATIONS,
+        JSON.stringify(parsed.filter((n) => !DEMO_NOTIFICATION_IDS.has(n.id)))
+      );
+    }
+  } catch {
+    // Ignore malformed localStorage entries
+  }
+
+  localStorage.setItem(KEYS.DEMO_CLEARED_FLAG, 'true');
+}
+
+purgeDemoDataOnce();
 
 function read<T>(key: string, fallback: T): T {
   const raw = localStorage.getItem(key);
@@ -48,7 +99,7 @@ export const db = {
   getUsers: () => read<UserAccount[]>(KEYS.USERS, INITIAL_USERS),
   saveUsers: (users: UserAccount[]) => write(KEYS.USERS, users),
 
-  getDeviceAccountIds: () => read<string[]>(KEYS.DEVICE_ACCOUNTS, ['u-res-1', 'u-drv-1']),
+  getDeviceAccountIds: () => read<string[]>(KEYS.DEVICE_ACCOUNTS, []),
   saveDeviceAccountIds: (ids: string[]) => write(KEYS.DEVICE_ACCOUNTS, ids),
 
   getActiveUserId: () => localStorage.getItem(KEYS.ACTIVE_USER_ID),

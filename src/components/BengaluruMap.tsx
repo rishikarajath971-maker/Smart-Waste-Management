@@ -14,12 +14,12 @@ import {
   Navigation,
   Clock,
   Truck,
-  CheckCircle2,
+  LocateFixed,
   Phone,
-  Play,
-  Pause,
   ShieldCheck,
+  AlertCircle,
 } from 'lucide-react';
+import { BENGALURU_WARDS } from '../data/seedData';
 
 export interface MapMarkerPoint {
   id: string;
@@ -37,54 +37,14 @@ interface BengaluruMapProps {
   markers?: MapMarkerPoint[];
   driverGpsActive?: boolean;
   driverName?: string;
+  driverEmail?: string;
+  driverLat?: number;
+  driverLng?: number;
+  driverUpdatedAt?: string;
   vehicleNumber?: string;
+  address?: string;
   heightClass?: string;
 }
-
-const WARD_ROUTES: Record<
-  string,
-  {
-    home: [number, number];
-    waypoints: [number, number][];
-    areaName: string;
-  }
-> = {
-  '151': {
-    areaName: 'Koramangala 4th Block',
-    home: [12.9352, 77.6245],
-    waypoints: [
-      [12.9418, 77.6178],
-      [12.9404, 77.6194],
-      [12.9391, 77.6209],
-      [12.9378, 77.6221],
-      [12.9366, 77.6233],
-      [12.9357, 77.6241],
-      [12.9352, 77.6245],
-    ],
-  },
-  '150': {
-    areaName: 'Bellandur Main Road',
-    home: [12.9279, 77.6271],
-    waypoints: [
-      [12.9335, 77.6215],
-      [12.9318, 77.6232],
-      [12.9301, 77.6251],
-      [12.9288, 77.6263],
-      [12.9279, 77.6271],
-    ],
-  },
-  '174': {
-    areaName: 'HSR Layout Sector 2',
-    home: [12.9141, 77.6412],
-    waypoints: [
-      [12.9195, 77.6355],
-      [12.9178, 77.6374],
-      [12.9162, 77.6391],
-      [12.9149, 77.6403],
-      [12.9141, 77.6412],
-    ],
-  },
-};
 
 const truckIcon = L.divIcon({
   className: 'zomato-truck-pin',
@@ -95,7 +55,7 @@ const truckIcon = L.divIcon({
 
 const homeIcon = L.divIcon({
   className: 'zomato-home-pin',
-  html: '<span>🏠</span>',
+  html: '<span>📍</span>',
   iconSize: [36, 36],
   iconAnchor: [18, 18],
 });
@@ -108,66 +68,87 @@ function FollowVehicle({ position }: { position: [number, number] }) {
   return null;
 }
 
+function haversineKm(a: [number, number], b: [number, number]): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(b[0] - a[0]);
+  const dLng = toRad(b[1] - a[1]);
+  const sinLat = Math.sin(dLat / 2);
+  const sinLng = Math.sin(dLng / 2);
+  const h =
+    sinLat * sinLat +
+    Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * sinLng * sinLng;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
 export function BengaluruMap({
   wardNumber = '151',
   center,
   zoom = 15,
-  driverGpsActive = true,
-  driverName = 'Ramesh Kumar',
-  vehicleNumber = 'KA-01-MG-4412',
+  driverGpsActive = false,
+  driverName,
+  driverLat,
+  driverLng,
+  driverUpdatedAt,
+  vehicleNumber,
+  address,
   heightClass = 'h-80',
 }: BengaluruMapProps) {
-  const routeData = useMemo(() => {
-    if (WARD_ROUTES[wardNumber]) return WARD_ROUTES[wardNumber];
-    const base: [number, number] = center || [12.9352, 77.6245];
-    return {
-      areaName: `BBMP Ward ${wardNumber}`,
-      home: base,
-      waypoints: [
-        [base[0] + 0.006, base[1] - 0.006],
-        [base[0] + 0.0045, base[1] - 0.0042],
-        [base[0] + 0.003, base[1] - 0.0028],
-        [base[0] + 0.0015, base[1] - 0.0014],
-        base,
-      ] as [number, number][],
-    };
-  }, [wardNumber, center]);
+  const wardInfo = BENGALURU_WARDS[wardNumber];
+  const fallbackCenter: [number, number] = useMemo(
+    () => center || (wardInfo ? [wardInfo.lat, wardInfo.lng] : [12.9716, 77.5946]),
+    [center, wardInfo]
+  );
 
-  const [stepIndex, setStepIndex] = useState(1);
-  const [isSimulating, setIsSimulating] = useState(true);
+  const [trackingMyGps, setTrackingMyGps] = useState(false);
+  const [myCoords, setMyCoords] = useState<[number, number] | null>(null);
+  const [gpsError, setGpsError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!driverGpsActive || !isSimulating) return;
-    const timer = setInterval(() => {
-      setStepIndex((prev) =>
-        prev >= routeData.waypoints.length - 1 ? 0 : prev + 1
-      );
-    }, 2800);
-    return () => clearInterval(timer);
-  }, [driverGpsActive, isSimulating, routeData.waypoints.length]);
+    if (!trackingMyGps) return;
+    if (!('geolocation' in navigator)) {
+      setGpsError('Geolocation is not supported by your browser.');
+      setTrackingMyGps(false);
+      return;
+    }
 
-  const totalSteps = routeData.waypoints.length - 1;
-  const currentTruckPos = routeData.waypoints[stepIndex] || routeData.waypoints[0];
-  const remainingWaypoints = routeData.waypoints.slice(stepIndex);
-  const completedWaypoints = routeData.waypoints.slice(0, stepIndex + 1);
+    setGpsError(null);
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        setMyCoords([pos.coords.latitude, pos.coords.longitude]);
+        setGpsError(null);
+      },
+      (err) => {
+        setGpsError(err.message || 'Unable to access your GPS location.');
+        setTrackingMyGps(false);
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+    );
 
-  const progressRatio = stepIndex / Math.max(totalSteps, 1);
-  const etaMinutes = Math.max(1, Math.round((1 - progressRatio) * 12));
-  const distanceKm = Math.max(0.1, Number(((1 - progressRatio) * 1.8).toFixed(1)));
-  const isArrived = stepIndex === totalSteps;
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [trackingMyGps]);
 
-  const stages = [
-    { label: 'Shift Started', done: true },
-    { label: 'Collecting in Ward', done: stepIndex >= 1 },
-    { label: 'Approaching Street', done: stepIndex >= Math.floor(totalSteps * 0.6) },
-    { label: 'At Your Doorstep', done: isArrived },
-  ];
+  const hasDriverCoords =
+    driverGpsActive && typeof driverLat === 'number' && typeof driverLng === 'number';
+  const driverPos: [number, number] | null = hasDriverCoords
+    ? [driverLat as number, driverLng as number]
+    : null;
 
-  const mapInstanceKey = `zomato-blr-map-${wardNumber}`;
+  const userTargetPos: [number, number] = myCoords || fallbackCenter;
+  const activeMapCenter: [number, number] = driverPos || myCoords || fallbackCenter;
+
+  const distanceKm = driverPos
+    ? Number(haversineKm(driverPos, userTargetPos).toFixed(2))
+    : null;
+  const etaMinutes =
+    distanceKm !== null ? Math.max(1, Math.round((distanceKm / 20) * 60)) : null;
+
+  const isAnyGpsLive = Boolean(hasDriverCoords || trackingMyGps);
+  const areaLabel = wardInfo ? `${wardInfo.name} (Ward ${wardNumber})` : `Ward ${wardNumber}`;
 
   return (
     <div className="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-md">
-      {/* Top Zomato-Style Live Status Header */}
+      {/* Live Status Header */}
       <div
         style={{
           background: 'linear-gradient(135deg, #064e3b 0%, #059669 100%)',
@@ -188,20 +169,29 @@ export function BengaluruMap({
                   letterSpacing: '0.04em',
                 }}
               >
-                {driverGpsActive ? '● LIVE GPS TRACKING' : 'GPS OFFLINE'}
+                {hasDriverCoords
+                  ? '● DRIVER LIVE GPS'
+                  : trackingMyGps
+                    ? '● YOUR LIVE GPS'
+                    : driverGpsActive
+                      ? '● WAITING FOR GPS SIGNAL'
+                      : 'GPS OFFLINE'}
               </span>
-              <span className="text-xs text-emerald-200">
-                Ward {wardNumber} • {routeData.areaName}
-              </span>
+              <span className="text-xs text-emerald-200">{areaLabel}</span>
             </div>
             <h3 className="text-lg font-bold mt-1">
-              {isArrived
-                ? 'BBMP Auto-Tipper has arrived at your doorstep!'
-                : `Auto-Tipper arriving in ${etaMinutes} mins`}
+              {hasDriverCoords
+                ? distanceKm !== null && distanceKm <= 0.1
+                  ? 'Waste collection vehicle has arrived nearby!'
+                  : `Vehicle is ${distanceKm} km away`
+                : trackingMyGps && myCoords
+                  ? `Tracking your live GPS (${myCoords[0].toFixed(5)}, ${myCoords[1].toFixed(5)})`
+                  : driverGpsActive
+                    ? 'Driver GPS is enabled — waiting for coordinates'
+                    : 'No live GPS stream active — turn on Driver GPS or Your Live GPS'}
             </h3>
           </div>
 
-          {/* ETA & Distance Pill */}
           <div
             style={{
               backgroundColor: '#ffffff',
@@ -214,54 +204,42 @@ export function BengaluruMap({
             }}
           >
             <div className="text-xl font-extrabold leading-none">
-              {isArrived ? 'NOW' : `${etaMinutes} min`}
+              {etaMinutes !== null ? `${etaMinutes} min` : isAnyGpsLive ? 'LIVE' : 'OFF'}
             </div>
             <div className="text-[11px] font-semibold text-slate-500 mt-1">
-              {isArrived ? 'At Gate' : `${distanceKm} km away`}
+              {distanceKm !== null
+                ? `${distanceKm} km away`
+                : trackingMyGps
+                  ? 'Device GPS'
+                  : 'Offline'}
             </div>
-          </div>
-        </div>
-
-        {/* 4-Stage Zomato Progress Bar */}
-        <div className="mt-4">
-          <div
-            style={{
-              height: '6px',
-              backgroundColor: 'rgba(255,255,255,0.22)',
-              borderRadius: '999px',
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                width: `${Math.max(15, Math.round(progressRatio * 100))}%`,
-                height: '100%',
-                backgroundColor: '#fbbf24',
-                borderRadius: '999px',
-                transition: 'width 0.6s ease',
-              }}
-            />
-          </div>
-          <div className="grid grid-cols-4 gap-2 mt-2">
-            {stages.map((st, idx) => (
-              <div
-                key={idx}
-                className="text-[11px] flex items-center gap-1"
-                style={{ opacity: st.done ? 1 : 0.6 }}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span className="truncate font-medium">{st.label}</span>
-              </div>
-            ))}
           </div>
         </div>
       </div>
 
+      {gpsError && (
+        <div
+          style={{
+            backgroundColor: '#fef2f2',
+            color: '#991b1b',
+            padding: '0.6rem 1rem',
+            fontSize: '0.82rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.45rem',
+            borderBottom: '1px solid #fecaca',
+          }}
+        >
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{gpsError}</span>
+        </div>
+      )}
+
       {/* Live Map Viewport */}
       <div className={`relative w-full ${heightClass}`}>
         <MapContainer
-          key={mapInstanceKey}
-          center={currentTruckPos}
+          key={`blr-map-${wardNumber}`}
+          center={activeMapCenter}
           zoom={zoom}
           scrollWheelZoom={false}
           className="h-full w-full z-0"
@@ -270,60 +248,66 @@ export function BengaluruMap({
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          <FollowVehicle position={currentTruckPos} />
+          <FollowVehicle position={activeMapCenter} />
 
-          {/* Covered Route (Muted Grey) */}
-          <Polyline
-            positions={completedWaypoints}
-            pathOptions={{ color: '#94a3b8', weight: 5, opacity: 0.7 }}
-          />
+          {driverPos && (
+            <Polyline
+              positions={[driverPos, userTargetPos]}
+              pathOptions={{
+                color: '#059669',
+                weight: 5,
+                opacity: 0.9,
+                dashArray: '10, 8',
+              }}
+            />
+          )}
 
-          {/* Remaining Route to Home (Zomato-style Vivid Emerald) */}
-          <Polyline
-            positions={remainingWaypoints}
-            pathOptions={{
-              color: '#059669',
-              weight: 6,
-              opacity: 0.95,
-              dashArray: '10, 8',
-            }}
-          />
+          {myCoords && (
+            <>
+              <Circle
+                center={myCoords}
+                radius={60}
+                pathOptions={{
+                  color: '#059669',
+                  fillColor: '#10b981',
+                  fillOpacity: 0.15,
+                }}
+              />
+              <Marker position={myCoords} icon={homeIcon}>
+                <Popup>
+                  <div className="text-xs">
+                    <p className="font-bold">Your Live GPS Location</p>
+                    <p className="text-slate-600">
+                      {myCoords[0].toFixed(5)}, {myCoords[1].toFixed(5)}
+                    </p>
+                    {address && <p className="text-slate-500 mt-0.5">{address}</p>}
+                  </div>
+                </Popup>
+              </Marker>
+            </>
+          )}
 
-          {/* Doorstep Geofence Pulse */}
-          <Circle
-            center={routeData.home}
-            radius={90}
-            pathOptions={{
-              color: '#059669',
-              fillColor: '#10b981',
-              fillOpacity: 0.15,
-            }}
-          />
-
-          {/* Resident Home Pin */}
-          <Marker position={routeData.home} icon={homeIcon}>
-            <Popup>
-              <div className="text-xs">
-                <p className="font-bold">Your Pickup Point</p>
-                <p className="text-slate-600">{routeData.areaName}</p>
-              </div>
-            </Popup>
-          </Marker>
-
-          {/* Moving BBMP Auto-Tipper Pin */}
-          <Marker position={currentTruckPos} icon={truckIcon}>
-            <Popup>
-              <div className="text-xs">
-                <p className="font-bold">BBMP Tipper • {vehicleNumber}</p>
-                <p className="text-slate-600">
-                  Driver: {driverName} • ETA {etaMinutes} min
-                </p>
-              </div>
-            </Popup>
-          </Marker>
+          {driverPos && (
+            <Marker position={driverPos} icon={truckIcon}>
+              <Popup>
+                <div className="text-xs">
+                  <p className="font-bold">
+                    {driverName || 'Assigned Driver'}
+                    {vehicleNumber ? ` • ${vehicleNumber}` : ''}
+                  </p>
+                  <p className="text-slate-600">
+                    {driverPos[0].toFixed(5)}, {driverPos[1].toFixed(5)}
+                  </p>
+                  {driverUpdatedAt && (
+                    <p className="text-slate-500 mt-0.5">Updated: {driverUpdatedAt}</p>
+                  )}
+                </div>
+              </Popup>
+            </Marker>
+          )}
         </MapContainer>
 
-        {/* Floating Live Telemetry Pill on Map */}
+        {/* Floating Live GPS Controls */}
         <div
           style={{
             position: 'absolute',
@@ -352,16 +336,20 @@ export function BengaluruMap({
             }}
           >
             <Navigation className="w-3.5 h-3.5 text-emerald-300" />
-            <span>Keep Wet (Green) &amp; Dry (Blue) bins ready at gate</span>
+            <span>
+              {myCoords
+                ? `My GPS: ${myCoords[0].toFixed(4)}, ${myCoords[1].toFixed(4)}`
+                : 'Enable My Live GPS to track your current coordinates'}
+            </span>
           </div>
 
           <button
             type="button"
-            onClick={() => setIsSimulating((prev) => !prev)}
+            onClick={() => setTrackingMyGps((prev) => !prev)}
             style={{
               pointerEvents: 'auto',
-              backgroundColor: '#ffffff',
-              color: '#0f172a',
+              backgroundColor: trackingMyGps ? '#dc2626' : '#ffffff',
+              color: trackingMyGps ? '#ffffff' : '#0f172a',
               padding: '0.4rem 0.75rem',
               borderRadius: '999px',
               fontSize: '0.75rem',
@@ -372,13 +360,13 @@ export function BengaluruMap({
               boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
             }}
           >
-            {isSimulating ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            {isSimulating ? 'Pause Live Demo' : 'Resume Live Demo'}
+            <LocateFixed className="w-3.5 h-3.5" />
+            {trackingMyGps ? 'Stop My GPS' : 'Use My Live GPS'}
           </button>
         </div>
       </div>
 
-      {/* Bottom Zomato-Style Driver & Vehicle Info Strip */}
+      {/* Bottom Driver & Vehicle Info Strip */}
       <div className="p-4 flex flex-wrap items-center justify-between gap-3 bg-white border-t border-slate-200">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
@@ -386,17 +374,27 @@ export function BengaluruMap({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-slate-900">{driverName}</span>
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 inline-flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3" /> BBMP Verified
+              <span className="font-bold text-sm text-slate-900">
+                {driverName || 'No Driver Assigned'}
               </span>
+              {driverName && (
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 inline-flex items-center gap-1">
+                  <ShieldCheck className="w-3 h-3" /> Assigned Driver
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-2">
-              <span>Vehicle: <strong>{vehicleNumber}</strong></span>
-              <span>•</span>
-              <span className="inline-flex items-center gap-1">
-                <Clock className="w-3 h-3" /> Morning Slot (7:00 – 9:30 AM)
+              <span>
+                Vehicle: <strong>{vehicleNumber || 'Not specified'}</strong>
               </span>
+              {driverUpdatedAt && (
+                <>
+                  <span>•</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="w-3 h-3" /> Last ping: {driverUpdatedAt}
+                  </span>
+                </>
+              )}
             </p>
           </div>
         </div>

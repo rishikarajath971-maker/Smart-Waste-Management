@@ -10,6 +10,7 @@ interface AccountModalProps {
   onSwitchAccount: (userId: string) => void;
   onSetDefault: (userId: string) => void;
   onDeleteSavedAccount: (userId: string) => void;
+  onDeleteAllAccounts: () => void;
   onAddNewAccount: () => void;
   onClose: () => void;
 }
@@ -22,10 +23,12 @@ export function AccountModal({
   onSwitchAccount,
   onSetDefault,
   onDeleteSavedAccount,
+  onDeleteAllAccounts,
   onAddNewAccount,
   onClose,
 }: AccountModalProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
 
   const savedUsers = allUsers.filter((u) => deviceAccountIds.includes(u.id));
 
@@ -155,16 +158,14 @@ export function AccountModal({
                     </button>
                   )}
 
-                  {savedUsers.length > 1 && (
-                    <button
-                      type="button"
-                      className="btn btn-alert"
-                      style={{ padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
-                      onClick={() => setConfirmDeleteId(u.id)}
-                    >
-                      <Trash2 size={14} /> Delete
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="btn btn-alert"
+                    style={{ padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
+                    onClick={() => setConfirmDeleteId(u.id)}
+                  >
+                    <Trash2 size={14} /> Delete Account
+                  </button>
                 </div>
 
                 {confirmDeleteId === u.id && (
@@ -185,7 +186,7 @@ export function AccountModal({
                         marginBottom: '0.5rem',
                       }}
                     >
-                      Warning: Removing this account from this device may lose unsaved local session preferences for {u.name}. Are you sure?
+                      Warning: This will permanently delete the account for {u.name} ({u.email}). Are you sure?
                     </p>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
                       <button
@@ -215,17 +216,61 @@ export function AccountModal({
           })}
         </div>
 
-        <button
-          type="button"
-          className="btn btn-accent"
-          style={{ width: '100%', justifyContent: 'center' }}
-          onClick={() => {
-            onAddNewAccount();
-            onClose();
-          }}
-        >
-          <UserPlus size={16} /> Create or Sign Into Another Account
-        </button>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <button
+            type="button"
+            className="btn btn-accent"
+            style={{ width: '100%', justifyContent: 'center' }}
+            onClick={() => {
+              onAddNewAccount();
+              onClose();
+            }}
+          >
+            <UserPlus size={16} /> Create or Sign Into Another Account
+          </button>
+
+          {!confirmDeleteAll ? (
+            <button
+              type="button"
+              className="btn btn-alert"
+              style={{ width: '100%', justifyContent: 'center' }}
+              onClick={() => setConfirmDeleteAll(true)}
+            >
+              <Trash2 size={16} /> Delete All Existing Logins
+            </button>
+          ) : (
+            <div
+              style={{
+                padding: '0.65rem',
+                borderRadius: '8px',
+                border: '1px solid var(--alert)',
+                backgroundColor: 'var(--bg-secondary)',
+              }}
+            >
+              <p style={{ fontSize: '0.82rem', color: 'var(--alert)', fontWeight: 600, marginBottom: '0.5rem' }}>
+                Permanently delete all accounts and logins on this device?
+              </p>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-alert"
+                  style={{ padding: '0.35rem 0.7rem', fontSize: '0.8rem' }}
+                  onClick={onDeleteAllAccounts}
+                >
+                  Yes, Delete All
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ padding: '0.35rem 0.7rem', fontSize: '0.8rem' }}
+                  onClick={() => setConfirmDeleteAll(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
