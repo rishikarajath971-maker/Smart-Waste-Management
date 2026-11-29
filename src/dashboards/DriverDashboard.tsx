@@ -1,0 +1,257 @@
+import { useState } from 'react';
+import type {
+  UserAccount,
+  ServiceBooking,
+} from '../types';
+import { generateCode } from '../utils/storage';
+import { OtpModal } from '../components/OtpModal';
+import { Navigation, Recycle, FileWarning, UserCog, ChevronDown, ChevronUp } from 'lucide-react';
+
+interface DriverDashboardProps {
+  user: UserAccount;
+  allUsers: UserAccount[];
+  complaints: Complaint[];
+  rules: PlatformRules;
+  theme: 'light' | 'dark';
+  onToggleDriverGps: (active: boolean) => void;
+  onGradeResident: (residentEmail: string, score: number) => void;
+  onAddComplaint: (c: Complaint) => void;
+  onUpdateProfile: (updated: UserAccount) => void;
+  onToggleTheme: () => void;
+  onOpenAccountModal: () => void;
+}
+
+export function DriverDashboard({
+  user,
+  allUsers,
+  complaints,
+  rules,
+  theme,
+  onToggleDriverGps,
+  onGradeResident,
+  onAddComplaint,
+  onUpdateProfile,
+  onToggleTheme,
+  onOpenAccountModal,
+}: DriverDashboardProps) {
+  // Strictly 4 pages for Drivers (Other Services excluded)
+  const [page, setPage] = useState<'gps' | 'segregation' | 'complaints' | 'settings'>('gps');
+
+  const residents = allUsers.filter((u) => u.role === 'resident');
+  const [selectedResidentEmail, setSelectedResidentEmail] = useState(residents[0]?.email || 'resident@blr.in');
+  const [ratingScore, setRatingScore] = useState(5);
+  const [ratingSaved, setRatingSaved] = useState(false);
+
+  // Driver complaints
+  const [subject, setSubject] = useState('');
+  const [desc, setDesc] = useState('');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  // Profile edit
+  const [editName, setEditName] = useState(user.name);
+  const [editAddress, setEditAddress] = useState(user.address);
+  const [pendingOtp, setPendingOtp] = useState<string | null>(null);
+
+  const driverComplaints = complaints.filter((c) => c.authorEmail === user.email);
+
+  const handleDriverComplaint = (e: React.FormEvent) => {
+    e.preventDefault();
+    onAddComplaint({
+      id: generateCode('CMP'),
+      authorEmail: user.email,
+      authorRole: 'driver',
+      name: user.name,
+      phone: user.phone,
+      address: user.address,
+      subject,
+      description: desc,
+      status: 'Open',
+      createdAt: new Date().toLocaleString(),
+    });
+    setSubject('');
+    setDesc('');
+  };
+
+  return (
+    <div style={{ maxWidth: '1050px', margin: '0 auto', padding: '1.25rem' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.25rem' }}>
+        <button className={`btn ${page === 'gps' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('gps')}>
+          <Navigation size={16} /> 1. GPS Control & Resident Rating
+        </button>
+        <button className={`btn ${page === 'segregation' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('segregation')}>
+          <Recycle size={16} /> 2. Segregation Guidelines
+        </button>
+        <button className={`btn ${page === 'complaints' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('complaints')}>
+          <FileWarning size={16} /> 3. Driver Complaints
+        </button>
+        <button className={`btn ${page === 'settings' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('settings')}>
+          <UserCog size={16} /> 4. Settings & Profile
+        </button>
+      </div>
+
+      {page === 'gps' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="card">
+            <h3>Live Truck GPS Control (Ward {user.assignedWard || '151'})</h3>
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+              Turn live GPS tracking ON when starting collection in your ward so assigned residents can track your truck and receive an alert.
+            </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '1rem' }}>
+              <button
+                type="button"
+                className={`btn ${user.gpsActive ? 'btn-alert' : 'btn-primary'}`}
+                style={{ padding: '0.8rem 1.4rem', fontSize: '1rem' }}
+                onClick={() => onToggleDriverGps(!user.gpsActive)}
+              >
+                {user.gpsActive ? 'Turn Live GPS OFF' : 'Turn Live GPS ON'}
+              </button>
+              <span style={{ fontWeight: 700 }}>
+                Current Status: {user.gpsActive ? 'GPS ACTIVE (Live)' : 'GPS OFF'}
+              </span>
+            </div>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onGradeResident(selectedResidentEmail, ratingScore);
+              setRatingSaved(true);
+            }}
+            className="card"
+            style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
+          >
+            <h4>Rate / Grade Resident on Waste Segregation & Behavior</h4>
+            <div>
+              <label>Select Resident</label>
+              <select value={selectedResidentEmail} onChange={(e) => setSelectedResidentEmail(e.target.value)}>
+                {residents.map((r) => (
+                  <option key={r.id} value={r.email}>
+                    {r.name} ({r.email}) — Current Grade: {(r.civicGrade ?? 4.5).toFixed(1)}/5
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label>Segregation & Civic Conduct Score (1 to 5)</label>
+              <select value={ratingScore} onChange={(e) => setRatingScore(Number(e.target.value))}>
+                <option value={5}>5 — Excellent Segregation & Cooperation</option>
+                <option value={4}>4 — Good Segregation</option>
+                <option value={3}>3 — Needs Minor Reminder</option>
+                <option value={2}>2 — Mixed Waste / Poor Segregation</option>
+                <option value={1}>1 — Repeated Violation</option>
+              </select>
+            </div>
+            <button type="submit" className="btn btn-accent">Submit Resident Grade</button>
+            {ratingSaved && <p style={{ fontSize: '0.85rem', fontWeight: 600 }}>Resident Civic Grade updated!</p>}
+          </form>
+        </div>
+      ) : page === 'segregation' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="card" style={{ borderLeft: '5px solid var(--alert)' }}>
+            <strong>Civic Warning:</strong> {rules.civicWarnings}
+          </div>
+          <div className="grid-2">
+            <div className="card">
+              <h4>Wet Waste</h4>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Food scraps, vegetable/fruit peels, flowers & garden waste.</p>
+            </div>
+            <div className="card">
+              <h4>Dry Waste</h4>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Clean plastic, paper, cardboard, metal & glass.</p>
+            </div>
+            <div className="card">
+              <h4>Hazardous Waste</h4>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Batteries, paints, bulbs & chemicals—must stay separated.</p>
+            </div>
+            <div className="card">
+              <h4>Biomedical Waste</h4>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Sanitary pads, diapers, syringes & medical dressings—securely wrapped.</p>
+            </div>
+          </div>
+        </div>
+      ) : page === 'complaints' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <form onSubmit={handleDriverComplaint} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <h4>Register Driver Complaint (Blocked Roads / Non-Segregation / Vehicle Issue)</h4>
+            <div>
+              <label>Subject</label>
+              <input value={subject} onChange={(e) => setSubject(e.target.value)} required />
+            </div>
+            <div>
+              <label>Description</label>
+              <textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} required />
+            </div>
+            <button type="submit" className="btn btn-primary">Submit Driver Complaint</button>
+          </form>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            {driverComplaints.map((c) => {
+              const open = expandedId === c.id;
+              return (
+                <div key={c.id} className="card">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedId(open ? null : c.id)}
+                    style={{ width: '100%', background: 'none', border: 'none', color: 'var(--text)', display: 'flex', justifyContent: 'space-between', cursor: 'pointer' }}
+                  >
+                    <span><strong>{c.id}</strong> — {c.subject}</span>
+                    {open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                  </button>
+                  {open && (
+                    <div style={{ marginTop: '0.65rem', paddingTop: '0.6rem', borderTop: '1px solid var(--border)', fontSize: '0.88rem' }}>
+                      <p><strong>Status:</strong> {c.status}</p>
+                      <p>{c.description}</p>
+                      <p style={{ marginTop: '0.35rem' }}><strong>Official Reply:</strong> {c.staffReply || 'Pending staff reply.'}</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="card" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-outline" onClick={onToggleTheme}>
+              Theme: {theme === 'light' ? 'Light' : 'Dark Green'}
+            </button>
+            <button type="button" className="btn btn-outline" onClick={onOpenAccountModal}>
+              Device Account Switcher
+            </button>
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setPendingOtp(String(Math.floor(100000 + Math.random() * 900000)));
+            }}
+            className="card"
+            style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
+          >
+            <h4>Edit Driver Profile (OTP Verification Required)</h4>
+            <div>
+              <label>Driver Name</label>
+              <input value={editName} onChange={(e) => setEditName(e.target.value)} required />
+            </div>
+            <div>
+              <label>Depot / Residential Address</label>
+              <input value={editAddress} onChange={(e) => setEditAddress(e.target.value)} required />
+            </div>
+            <button type="submit" className="btn btn-primary">Verify OTP & Save</button>
+          </form>
+          {pendingOtp && (
+            <OtpModal
+              title="Verify Driver Profile Edit"
+              email={user.email}
+              otpCode={pendingOtp}
+              onVerified={() => {
+                onUpdateProfile({ ...user, name: editName, address: editAddress });
+                setPendingOtp(null);
+              }}
+              onClose={() => setPendingOtp(null)}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

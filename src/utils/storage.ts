@@ -1,0 +1,94 @@
+import type {
+  UserAccount,
+  Complaint,
+  ServiceBooking,
+  NotificationItem,
+  ScoreTicket,
+  PlatformRules,
+} from '../types';
+import {
+  INITIAL_USERS,
+  INITIAL_COMPLAINTS,
+  INITIAL_BOOKINGS,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_RULES,
+} from '../data/seedData';
+
+const KEYS = {
+  USERS: 'blr_waste_users',
+  DEVICE_ACCOUNTS: 'blr_device_accounts',
+  ACTIVE_USER_ID: 'blr_active_user_id',
+  DEFAULT_USER_ID: 'blr_default_user_id',
+  COMPLAINTS: 'blr_waste_complaints',
+  BOOKINGS: 'blr_waste_bookings',
+  NOTIFICATIONS: 'blr_waste_notifications',
+  TICKETS: 'blr_waste_tickets',
+  RULES: 'blr_waste_rules',
+  THEME: 'blr_waste_theme',
+};
+
+function read<T>(key: string, fallback: T): T {
+  const raw = localStorage.getItem(key);
+  if (!raw) {
+    localStorage.setItem(key, JSON.stringify(fallback));
+    return fallback;
+  }
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function write<T>(key: string, value: T): void {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+export const db = {
+  getUsers: () => read<UserAccount[]>(KEYS.USERS, INITIAL_USERS),
+  saveUsers: (users: UserAccount[]) => write(KEYS.USERS, users),
+
+  getDeviceAccountIds: () => read<string[]>(KEYS.DEVICE_ACCOUNTS, ['u-res-1', 'u-drv-1']),
+  saveDeviceAccountIds: (ids: string[]) => write(KEYS.DEVICE_ACCOUNTS, ids),
+
+  getActiveUserId: () => localStorage.getItem(KEYS.ACTIVE_USER_ID),
+  setActiveUserId: (id: string | null) =>
+    id ? localStorage.setItem(KEYS.ACTIVE_USER_ID, id) : localStorage.removeItem(KEYS.ACTIVE_USER_ID),
+
+  getDefaultUserId: () => localStorage.getItem(KEYS.DEFAULT_USER_ID),
+  setDefaultUserId: (id: string | null) =>
+    id ? localStorage.setItem(KEYS.DEFAULT_USER_ID, id) : localStorage.removeItem(KEYS.DEFAULT_USER_ID),
+
+  getComplaints: () => read<Complaint[]>(KEYS.COMPLAINTS, INITIAL_COMPLAINTS),
+  saveComplaints: (list: Complaint[]) => write(KEYS.COMPLAINTS, list),
+
+  getBookings: () => read<ServiceBooking[]>(KEYS.BOOKINGS, INITIAL_BOOKINGS),
+  saveBookings: (list: ServiceBooking[]) => write(KEYS.BOOKINGS, list),
+
+  getNotifications: () => read<NotificationItem[]>(KEYS.NOTIFICATIONS, INITIAL_NOTIFICATIONS),
+  saveNotifications: (list: NotificationItem[]) => write(KEYS.NOTIFICATIONS, list),
+
+  pushNotification: (n: Omit<NotificationItem, 'id' | 'createdAt' | 'read'>) => {
+    const list = db.getNotifications();
+    const item: NotificationItem = {
+      ...n,
+      id: 'n-' + Date.now(),
+      createdAt: new Date().toLocaleString(),
+      read: false,
+    };
+    db.saveNotifications([item, ...list]);
+  },
+
+  getTickets: () => read<ScoreTicket[]>(KEYS.TICKETS, []),
+  saveTickets: (list: ScoreTicket[]) => write(KEYS.TICKETS, list),
+
+  getRules: () => read<PlatformRules>(KEYS.RULES, INITIAL_RULES),
+  saveRules: (rules: PlatformRules) => write(KEYS.RULES, rules),
+
+  getTheme: (): 'light' | 'dark' => (localStorage.getItem(KEYS.THEME) as 'light' | 'dark') || 'light',
+  setTheme: (theme: 'light' | 'dark') => localStorage.setItem(KEYS.THEME, theme),
+};
+
+export function generateCode(prefix: string): string {
+  return `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
+}

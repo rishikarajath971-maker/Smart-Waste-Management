@@ -1,0 +1,754 @@
+import { useState, useEffect } from 'react';
+import type {
+  UserAccount,
+  Complaint,
+  ServiceBooking,
+  PlatformRules,
+} from '../types';
+import { generateCode } from '../utils/storage';
+import { BengaluruMap } from '../components/BengaluruMap';
+import { WasteChatbot } from '../components/WasteChatbot';
+import { SkeletonBox, ListSkeleton } from '../components/Skeleton';
+import { OtpModal } from '../components/OtpModal';
+import {
+  MapPin,
+  Recycle,
+  FileWarning,
+  Layers,
+  UserCog,
+  ChevronDown,
+  ChevronUp,
+  Search,
+  CheckCircle,
+  CreditCard,
+  Award,
+} from 'lucide-react';
+
+interface ResidentDashboardProps {
+  user: UserAccount;
+  allUsers: UserAccount[];
+  complaints: Complaint[];
+  bookings: ServiceBooking[];
+  rules: PlatformRules;
+  deviceAccountCount: number;
+  isDefaultAccount: boolean;
+  theme: 'light' | 'dark';
+  onAddComplaint: (c: Complaint) => void;
+  onAddBooking: (b: ServiceBooking) => void;
+  onCancelBooking: (id: string) => void;
+  onPayBooking: (id: string) => void;
+  onUpdateProfile: (updated: UserAccount) => void;
+  onToggleTheme: () => void;
+  onOpenAccountModal: () => void;
+  onSetDefaultAccount: () => void;
+}
+
+type ResidentTab = 'home' | 'segregation' | 'complaints' | 'services' | 'settings';
+
+export function ResidentDashboard({
+  user,
+  allUsers,
+  complaints,
+  bookings,
+  rules,
+  deviceAccountCount,
+  isDefaultAccount,
+  theme,
+  onAddComplaint,
+  onAddBooking,
+  onCancelBooking,
+  onPayBooking,
+  onUpdateProfile,
+  onToggleTheme,
+  onOpenAccountModal,
+  onSetDefaultAccount,
+}: ResidentDashboardProps) {
+  const [tab, setTab] = useState<ResidentTab>('home');
+  const [loadingTab, setLoadingTab] = useState(false);
+
+  // Complaints state
+  const [compSubTab, setCompSubTab] = useState<'new' | 'registered'>('new');
+  const [cName, setCName] = useState(user.name);
+  const [cPhone, setCPhone] = useState(user.phone);
+  const [cAddress, setCAddress] = useState(user.address);
+  const [cSubject, setCSubject] = useState('');
+  const [cDesc, setCDesc] = useState('');
+  const [cPhoto, setCPhoto] = useState<string | undefined>(undefined);
+  const [expandedComplaintId, setExpandedComplaintId] = useState<string | null>(null);
+  const [createdComplaintId, setCreatedComplaintId] = useState<string | null>(null);
+
+  // Services & Marketplace (6 tiles)
+  const [activeTile, setActiveTile] = useState<
+    null | 'bulky' | 'ngos' | 'recyclable' | 'apartment' | 'cleaning' | 'marketplace'
+  >(null);
+  const [ngoSearch, setNgoSearch] = useState('');
+  const [ngoPricingFilter, setNgoPricingFilter] = useState<'All' | 'Free' | 'Paid'>('All');
+  const [selectedNgoId, setSelectedNgoId] = useState<string | null>(null);
+
+  // Booking form fields
+  const [bName, setBName] = useState(user.name);
+  const [bPhone, setBPhone] = useState(user.phone);
+  const [bAddress, setBAddress] = useState(user.address);
+  const [bMaterials, setBMaterials] = useState('');
+  const [bSlot1, setBSlot1] = useState('2026-12-03 10:00 AM');
+  const [bSlot2, setBSlot2] = useState('2026-12-03 03:00 PM');
+  const [bRecurring, setBRecurring] = useState('Wet waste daily; Dry waste Tue & Fri');
+  const [showProhibitedWarning, setShowProhibitedWarning] = useState(false);
+  const [lastBookingId, setLastBookingId] = useState<string | null>(null);
+  const [payingBookingId, setPayingBookingId] = useState<string | null>(null);
+
+  // Profile & OTP edit state
+  const [editName, setEditName] = useState(user.name);
+  const [editCallingName, setEditCallingName] = useState(user.callingName || '');
+  const [editAddress, setEditAddress] = useState(user.address);
+  const [pendingOtp, setPendingOtp] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCName(user.name);
+    setCPhone(user.phone);
+    setCAddress(user.address);
+    setBName(user.name);
+    setBPhone(user.phone);
+    setBAddress(user.address);
+    setEditName(user.name);
+    setEditCallingName(user.callingName || '');
+    setEditAddress(user.address);
+  }, [user]);
+
+  const switchTab = (next: ResidentTab) => {
+    setTab(next);
+    setLoadingTab(true);
+    setTimeout(() => setLoadingTab(false), 350);
+  };
+
+  const assignedDriver = allUsers.find(
+    (u) => u.role === 'driver' && u.email.toLowerCase() === (user.assignedDriverEmail || '').toLowerCase()
+  );
+  const gpsIsOn = Boolean(assignedDriver?.gpsActive);
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setCPhoto(String(reader.result));
+    reader.readAsDataURL(file);
+  };
+
+  const handleComplaintSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const id = generateCode('CMP');
+    const item: Complaint = {
+      id,
+      authorEmail: user.email,
+      authorRole: 'resident',
+      name: cName,
+      phone: cPhone,
+      address: cAddress,
+      subject: cSubject,
+      description: cDesc,
+      photoDataUrl: cPhoto,
+      status: 'Open',
+      createdAt: new Date().toLocaleString(),
+    };
+    onAddComplaint(item);
+    setCreatedComplaintId(id);
+    setCSubject('');
+    setCDesc('');
+    setCPhoto(undefined);
+    setCompSubTab('registered');
+  };
+
+  const submitBooking = (tileLabel: ServiceBooking['serviceTile'], defaultAmount: number) => {
+    const id = generateCode('PKP');
+    const booking: ServiceBooking = {
+      id,
+      serviceTile: tileLabel,
+      residentEmail: user.email,
+      residentName: bName,
+      phone: bPhone,
+      address: bAddress,
+      materials: bMaterials || tileLabel,
+      slot1: bSlot1,
+      slot2: bSlot2,
+      recurringSchedule: tileLabel === 'Apartment Bulk Pickup' ? bRecurring : undefined,
+      status: 'Pending',
+      paymentStatus: 'Unpaid',
+      amount: defaultAmount,
+      createdAt: new Date().toLocaleString(),
+    };
+    onAddBooking(booking);
+    setLastBookingId(id);
+    setBMaterials('');
+    setShowProhibitedWarning(false);
+  };
+
+  const myComplaints = complaints.filter((c) => c.authorEmail === user.email);
+  const myBookings = bookings.filter((b) => b.residentEmail === user.email);
+  const partnersList = allUsers.filter((u) => u.role === 'partner');
+
+  const filteredNgos = partnersList.filter((p) => {
+    const q = ngoSearch.toLowerCase();
+    const matchesText =
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      p.email.toLowerCase().includes(q) ||
+      (p.communityName || '').toLowerCase().includes(q);
+    const matchesPricing = ngoPricingFilter === 'All' || p.serviceType === ngoPricingFilter;
+    return matchesText && matchesPricing;
+  });
+
+  const startProfileSaveWithOtp = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPendingOtp(String(Math.floor(100000 + Math.random() * 900000)));
+  };
+
+  const renderBookingForm = (tileLabel: ServiceBooking['serviceTile'], amount: number, isApartment = false) => (
+    <div className="card" style={{ marginTop: '1rem' }}>
+      <h4>Book: {tileLabel}</h4>
+      <div
+        style={{
+          marginTop: '0.65rem',
+          padding: '0.75rem',
+          borderRadius: '8px',
+          border: '1px solid var(--alert)',
+          backgroundColor: 'var(--bg-secondary)',
+          fontSize: '0.85rem',
+        }}
+      >
+        <strong>Prohibited Materials Notice:</strong> {rules.prohibitedMaterials}
+        <div style={{ marginTop: '0.4rem' }}>
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ padding: '0.25rem 0.6rem', fontSize: '0.78rem' }}
+            onClick={() => setShowProhibitedWarning((v) => !v)}
+          >
+            {showProhibitedWarning ? 'Hide Cancel Option' : 'My item is prohibited — Cancel booking'}
+          </button>
+        </div>
+        {showProhibitedWarning && (
+          <div style={{ marginTop: '0.5rem', color: 'var(--alert)', fontWeight: 600 }}>
+            Booking cancelled before submission because your items match prohibited materials.{' '}
+            <button
+              type="button"
+              className="btn btn-alert"
+              style={{ padding: '0.2rem 0.55rem', fontSize: '0.76rem', marginLeft: '0.4rem' }}
+              onClick={() => {
+                setShowProhibitedWarning(false);
+                setActiveTile(null);
+              }}
+            >
+              Confirm Cancel
+            </button>
+          </div>
+        )}
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submitBooking(tileLabel, amount);
+        }}
+        style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.85rem' }}
+      >
+        <div className="grid-2">
+          <div>
+            <label>Resident Name (Editable)</label>
+            <input value={bName} onChange={(e) => setBName(e.target.value)} required />
+          </div>
+          <div>
+            <label>Phone Number (Editable)</label>
+            <input value={bPhone} onChange={(e) => setBPhone(e.target.value)} required />
+          </div>
+        </div>
+        <div className="grid-2">
+          <div>
+            <label>Email ID (Editable)</label>
+            <input type="email" defaultValue={user.email} required />
+          </div>
+          <div>
+            <label>Address (Editable)</label>
+            <input value={bAddress} onChange={(e) => setBAddress(e.target.value)} required />
+          </div>
+        </div>
+        <div>
+          <label>Materials Involved / Service Scope</label>
+          <input
+            value={bMaterials}
+            onChange={(e) => setBMaterials(e.target.value)}
+            placeholder="e.g., Old sofa, mattress, e-waste, cardboard..."
+            required
+          />
+        </div>
+        {isApartment && (
+          <div>
+            <label>Recurring Dates & Day-Wise Waste Schedule</label>
+            <input value={bRecurring} onChange={(e) => setBRecurring(e.target.value)} required />
+          </div>
+        )}
+        <div className="grid-2">
+          <div>
+            <label>Preferred Date & Time Slot 1</label>
+            <input value={bSlot1} onChange={(e) => setBSlot1(e.target.value)} required />
+          </div>
+          <div>
+            <label>Preferred Date & Time Slot 2</label>
+            <input value={bSlot2} onChange={(e) => setBSlot2(e.target.value)} required />
+          </div>
+        </div>
+        <button type="submit" className="btn btn-primary">
+          Submit Booking Request (Est. ₹{amount})
+        </button>
+      </form>
+    </div>
+  );
+
+  return (
+    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.25rem' }}>
+      {/* 4 Main Navigation Tabs + Top-Right Profile Settings */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.25rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <button className={`btn ${tab === 'home' ? 'btn-primary' : 'btn-outline'}`} onClick={() => switchTab('home')}>
+            <MapPin size={16} /> 1. Home & GPS Map
+          </button>
+          <button className={`btn ${tab === 'segregation' ? 'btn-primary' : 'btn-outline'}`} onClick={() => switchTab('segregation')}>
+            <Recycle size={16} /> 2. Waste & Help Hub
+          </button>
+          <button className={`btn ${tab === 'complaints' ? 'btn-primary' : 'btn-outline'}`} onClick={() => switchTab('complaints')}>
+            <FileWarning size={16} /> 3. Complaints
+          </button>
+          <button className={`btn ${tab === 'services' ? 'btn-primary' : 'btn-outline'}`} onClick={() => switchTab('services')}>
+            <Layers size={16} /> 4. Services & Marketplace
+          </button>
+        </div>
+
+        <button className={`btn ${tab === 'settings' ? 'btn-accent' : 'btn-outline'}`} onClick={() => switchTab('settings')}>
+          <UserCog size={16} /> Profile & Settings
+        </button>
+      </div>
+
+      {loadingTab ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <SkeletonBox height="260px" />
+          <ListSkeleton rows={2} />
+        </div>
+      ) : tab === 'home' ? (
+        <BengaluruMap
+          wardNumber={user.wardNumber}
+          address={user.address}
+          driverName={assignedDriver?.name || user.assignedDriverName}
+          driverEmail={assignedDriver?.email || user.assignedDriverEmail}
+          gpsActive={gpsIsOn}
+        />
+      ) : tab === 'segregation' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="card" style={{ borderLeft: '5px solid var(--alert)' }}>
+            <strong>Civic Warning:</strong> {rules.civicWarnings}
+          </div>
+
+          <div className="grid-2">
+            <div className="card">
+              <h4>Wet Waste (Green / Organic)</h4>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+                Cooked/uncooked food leftovers, fruit & vegetable peels, tea leaves, eggshells, flowers, and garden trimmings.
+              </p>
+            </div>
+            <div className="card">
+              <h4>Dry Waste (Blue / Recyclable)</h4>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+                Clean paper, cardboard, plastic bottles/containers, glass, metal cans, and dry packaging.
+              </p>
+            </div>
+            <div className="card">
+              <h4>Hazardous Waste</h4>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+                Batteries, paint/chemical cans, CFL/tube lights, aerosol sprays, and pesticides. Keep separate from household bins.
+              </p>
+            </div>
+            <div className="card">
+              <h4>Biomedical & Sanitary Waste</h4>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+                Diapers, sanitary pads, used masks, bandages, expired medicines, and sharps—wrap securely before disposal.
+              </p>
+            </div>
+          </div>
+
+          <div className="card">
+            <h4>How This Website Works</h4>
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+              1) Track your assigned ward truck on <strong>Home & GPS Map</strong>. 2) Use the bottom-right <strong>Bin Helper Bot</strong> to check waste bin rules. 3) Log civic issues under <strong>Complaints</strong> with a unique ID. 4) Book bulky/recyclable/apartment pickups or browse NGOs under <strong>Services & Marketplace</strong>.
+            </p>
+          </div>
+        </div>
+      ) : tab === 'complaints' ? (
+        <div>
+          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+            <button className={`btn ${compSubTab === 'new' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setCompSubTab('new')}>
+              New Complaint
+            </button>
+            <button className={`btn ${compSubTab === 'registered' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setCompSubTab('registered')}>
+              Registered Complaints ({myComplaints.length})
+            </button>
+          </div>
+
+          {createdComplaintId && (
+            <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--primary)' }}>
+              Complaint registered! Your unique Complaint ID is <strong>{createdComplaintId}</strong>.
+            </div>
+          )}
+
+          {compSubTab === 'new' ? (
+            <form onSubmit={handleComplaintSubmit} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <h3>Register a New Complaint</h3>
+              <div className="grid-2">
+                <div>
+                  <label>Name (Editable)</label>
+                  <input value={cName} onChange={(e) => setCName(e.target.value)} required />
+                </div>
+                <div>
+                  <label>Login Role</label>
+                  <input value="Resident" readOnly />
+                </div>
+              </div>
+              <div className="grid-2">
+                <div>
+                  <label>Phone Number (Editable)</label>
+                  <input value={cPhone} onChange={(e) => setCPhone(e.target.value)} required />
+                </div>
+                <div>
+                  <label>Email ID (Editable)</label>
+                  <input type="email" defaultValue={user.email} required />
+                </div>
+              </div>
+              <div>
+                <label>Address (Editable)</label>
+                <input value={cAddress} onChange={(e) => setCAddress(e.target.value)} required />
+              </div>
+              <div>
+                <label>Subject</label>
+                <input value={cSubject} onChange={(e) => setCSubject(e.target.value)} placeholder="Short summary of the issue" required />
+              </div>
+              <div>
+                <label>Description</label>
+                <textarea rows={3} value={cDesc} onChange={(e) => setCDesc(e.target.value)} placeholder="Provide details and landmark..." required />
+              </div>
+              <div>
+                <label>Photo Reference (Upload Image)</label>
+                <input type="file" accept="image/*" onChange={handlePhotoChange} />
+              </div>
+              <button type="submit" className="btn btn-primary">
+                Submit & Generate Complaint ID
+              </button>
+            </form>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              {myComplaints.length === 0 ? (
+                <div className="card">No registered complaints yet.</div>
+              ) : (
+                myComplaints.map((c) => {
+                  const isOpen = expandedComplaintId === c.id;
+                  return (
+                    <div key={c.id} className="card">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedComplaintId(isOpen ? null : c.id)}
+                        style={{
+                          width: '100%',
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--text)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          fontSize: '0.98rem',
+                        }}
+                      >
+                        <div>
+                          <strong>{c.id}</strong> — <span>{c.subject}</span>
+                        </div>
+                        {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                      </button>
+
+                      {isOpen && (
+                        <div style={{ marginTop: '0.85rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)', fontSize: '0.9rem' }}>
+                          <p><strong>Status:</strong> {c.status}</p>
+                          <p style={{ marginTop: '0.35rem' }}><strong>Description:</strong> {c.description}</p>
+                          <p style={{ marginTop: '0.35rem' }}><strong>Address:</strong> {c.address}</p>
+                          {c.photoDataUrl && (
+                            <img
+                              src={c.photoDataUrl}
+                              alt="Complaint reference"
+                              style={{ maxWidth: '260px', borderRadius: '8px', marginTop: '0.5rem', border: '1px solid var(--border)' }}
+                            />
+                          )}
+                          <div style={{ marginTop: '0.65rem', padding: '0.6rem', borderRadius: '8px', backgroundColor: 'var(--bg-secondary)' }}>
+                            <strong>Official Staff Reply:</strong> {c.staffReply || 'Awaiting response from Clearing Staff.'}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
+      ) : tab === 'services' ? (
+        <div>
+          {lastBookingId && (
+            <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--primary)' }}>
+              Booking created! Pickup ID: <strong>{lastBookingId}</strong>. Track it below under <strong>My Requests</strong>.
+            </div>
+          )}
+
+          {/* 6 Interactive Tiles */}
+          <div className="grid-3">
+            <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('bulky')}>
+              <h4>1. Bulky Waste Pickup</h4>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                Furniture, mattresses, and large appliances.
+              </p>
+            </div>
+            <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('ngos')}>
+              <h4>2. NGOs Directory</h4>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                Search NGOs, communities, activities & free/paid info.
+              </p>
+            </div>
+            <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('recyclable')}>
+              <h4>3. Recyclable Pickup</h4>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                Paper, plastics, e-waste, and metal collection.
+              </p>
+            </div>
+            <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('apartment')}>
+              <h4>4. Apartment Bulk Pickup</h4>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                Recurring schedules & day-wise waste plans for apartments.
+              </p>
+            </div>
+            <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('cleaning')}>
+              <h4>5. Cleaning & Waste Systems</h4>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                Premises cleaning, hauling & waste system consultation.
+              </p>
+            </div>
+            <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('marketplace')}>
+              <h4>6. Eco Supplies & Bins</h4>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                Color-coded bins, compost kits & eco add-ons.
+              </p>
+            </div>
+          </div>
+
+          {activeTile === 'bulky' && renderBookingForm('Bulky Waste Pickup', 450)}
+          {activeTile === 'recyclable' && renderBookingForm('Recyclable Pickup', 150)}
+          {activeTile === 'apartment' && renderBookingForm('Apartment Bulk Pickup', 900, true)}
+          {activeTile === 'cleaning' && renderBookingForm('Cleaning & Waste System Services', 1200)}
+          {activeTile === 'marketplace' && renderBookingForm('Eco Supplies & Bins', 350)}
+
+          {activeTile === 'ngos' && (
+            <div className="card" style={{ marginTop: '1rem' }}>
+              <h4>Bengaluru NGOs & Community Directory</h4>
+              <div className="grid-2" style={{ marginTop: '0.75rem', marginBottom: '0.85rem' }}>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    value={ngoSearch}
+                    onChange={(e) => setNgoSearch(e.target.value)}
+                    placeholder="Search by NGO name, email, or community..."
+                  />
+                </div>
+                <select value={ngoPricingFilter} onChange={(e) => setNgoPricingFilter(e.target.value as 'All' | 'Free' | 'Paid')}>
+                  <option value="All">All Services (Free & Paid)</option>
+                  <option value="Free">Free Services Only</option>
+                  <option value="Paid">Paid Services Only</option>
+                </select>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                {filteredNgos.map((ngo) => {
+                  const open = selectedNgoId === ngo.id;
+                  return (
+                    <div key={ngo.id} style={{ padding: '0.8rem', borderRadius: '8px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-secondary)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                        <div>
+                          <strong>{ngo.name}</strong> • <span style={{ fontSize: '0.82rem' }}>{ngo.email}</span>
+                          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                            Community: <strong>{ngo.communityName || 'Civic Community'}</strong>
+                          </div>
+                        </div>
+                        <button type="button" className="btn btn-outline" style={{ padding: '0.3rem 0.65rem', fontSize: '0.8rem' }} onClick={() => setSelectedNgoId(open ? null : ngo.id)}>
+                          {open ? 'Hide Details' : 'View Details'}
+                        </button>
+                      </div>
+                      {open && (
+                        <div style={{ marginTop: '0.65rem', paddingTop: '0.6rem', borderTop: '1px solid var(--border)', fontSize: '0.86rem' }}>
+                          <p><strong>Areas Served:</strong> {ngo.serviceAreas || ngo.address}</p>
+                          <p style={{ marginTop: '0.25rem' }}><strong>Awareness & Cleanup Activities:</strong> {ngo.activities || 'Segregation drives & cleanups'}</p>
+                          <p style={{ marginTop: '0.25rem' }}>
+                            <strong>Service Notice:</strong> This NGO offers a <strong>{ngo.serviceType || 'Free'}</strong> service.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* My Requests Tracker + Payment Checkout */}
+          <div className="card" style={{ marginTop: '1.25rem' }}>
+            <h4>My Requests & Payment Checkout</h4>
+            {myBookings.length === 0 ? (
+              <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginTop: '0.4rem' }}>No service bookings yet.</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginTop: '0.75rem' }}>
+                {myBookings.map((b) => (
+                  <div key={b.id} style={{ padding: '0.8rem', borderRadius: '8px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-secondary)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <div>
+                        <strong>{b.id}</strong> — {b.serviceTile} ({b.materials})
+                        <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                          Slots: {b.slot1} | {b.slot2} {b.confirmedSlot ? `• Confirmed: ${b.confirmedSlot}` : ''}
+                        </div>
+                        {b.priorNotice && (
+                          <div style={{ fontSize: '0.82rem', color: 'var(--alert)', fontWeight: 600, marginTop: '0.25rem' }}>
+                            Partner Notice: {b.priorNotice}
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontSize: '0.85rem', fontWeight: 700 }}>
+                          {b.status} • ₹{b.amount} ({b.paymentStatus})
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.4rem', justifyContent: 'flex-end' }}>
+                          {b.paymentStatus === 'Unpaid' && b.status !== 'Cancelled' && (
+                            <button type="button" className="btn btn-accent" style={{ padding: '0.28rem 0.6rem', fontSize: '0.78rem' }} onClick={() => setPayingBookingId(b.id)}>
+                              <CreditCard size={13} /> Checkout
+                            </button>
+                          )}
+                          {b.status !== 'Cancelled' && b.status !== 'Completed' && (
+                            <button type="button" className="btn btn-alert" style={{ padding: '0.28rem 0.6rem', fontSize: '0.78rem' }} onClick={() => onCancelBooking(b.id)}>
+                              Cancel
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {payingBookingId && (
+              <div className="card" style={{ marginTop: '0.85rem', borderColor: 'var(--primary)' }}>
+                <strong>Simulated Checkout for {payingBookingId}</strong>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0.35rem 0 0.65rem' }}>
+                  UPI / Card / NetBanking demo confirmation for your pickup request.
+                </p>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      onPayBooking(payingBookingId);
+                      setPayingBookingId(null);
+                    }}
+                  >
+                    <CheckCircle size={15} /> Confirm Payment
+                  </button>
+                  <button type="button" className="btn btn-outline" onClick={() => setPayingBookingId(null)}>
+                    Close
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Tab 5: Settings & Profile */
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="card">
+            <h3>Resident Profile, Civic Grade & Device Account Settings</h3>
+            <div className="grid-2" style={{ marginTop: '0.75rem' }}>
+              <div>
+                <p style={{ fontSize: '0.9rem' }}><strong>Assigned Account Number:</strong> {user.accountNumber}</p>
+                <p style={{ fontSize: '0.9rem', marginTop: '0.25rem' }}><strong>Accounts Logged In on Device:</strong> {deviceAccountCount}</p>
+                <p style={{ fontSize: '0.9rem', marginTop: '0.25rem' }}>
+                  <strong>Default Account Status:</strong> {isDefaultAccount ? 'Yes (Default)' : 'Not Default'}
+                </p>
+              </div>
+              <div style={{ padding: '0.75rem', borderRadius: '8px', backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700 }}>
+                  <Award size={18} /> Resident Civic Grade
+                </div>
+                <div style={{ fontSize: '1.35rem', fontWeight: 800, marginTop: '0.25rem' }}>
+                  {(user.civicGrade ?? 4.5).toFixed(1)} / 5.0
+                </div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  Rated collectively by Drivers & Support Staff on segregation, behavior & genuine complaints.
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '1rem' }}>
+              <button type="button" className="btn btn-outline" onClick={onToggleTheme}>
+                Theme: {theme === 'light' ? 'Light (Switch to Dark)' : 'Dark (Switch to Light)'}
+              </button>
+              <button type="button" className="btn btn-outline" onClick={onOpenAccountModal}>
+                Open Account Switcher & Delete Options
+              </button>
+              {!isDefaultAccount && (
+                <button type="button" className="btn btn-accent" onClick={onSetDefaultAccount}>
+                  Set as Default Account
+                </button>
+              )}
+            </div>
+          </div>
+
+          <form onSubmit={startProfileSaveWithOtp} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <h4>Edit Saved Profile Details (Requires Email OTP)</h4>
+            <div>
+              <label>Full Name</label>
+              <input value={editName} onChange={(e) => setEditName(e.target.value)} required />
+            </div>
+            <div>
+              <label>Calling Name</label>
+              <input value={editCallingName} onChange={(e) => setEditCallingName(e.target.value)} />
+            </div>
+            <div>
+              <label>Address</label>
+              <input value={editAddress} onChange={(e) => setEditAddress(e.target.value)} required />
+            </div>
+            <button type="submit" className="btn btn-primary">
+              Send OTP & Save Profile Changes
+            </button>
+          </form>
+
+          {pendingOtp && (
+            <OtpModal
+              title="Confirm Profile Changes via Email OTP"
+              email={user.email}
+              otpCode={pendingOtp}
+              onVerified={() => {
+                onUpdateProfile({
+                  ...user,
+                  name: editName,
+                  callingName: editCallingName,
+                  address: editAddress,
+                });
+                setPendingOtp(null);
+              }}
+              onClose={() => setPendingOtp(null)}
+            />
+          )}
+        </div>
+      )}
+
+      <WasteChatbot onNavigateTab={(t) => switchTab(t)} />
+    </div>
+  );
+}
