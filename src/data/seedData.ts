@@ -6,13 +6,33 @@ import type {
   NotificationItem,
 } from '../types';
 
-export const BENGALURU_WARDS: Record<string, { name: string; lat: number; lng: number }> = {
-  '151': { name: 'Koramangala', lat: 12.9352, lng: 77.6245 },
-  '174': { name: 'HSR Layout', lat: 12.9121, lng: 77.6446 },
-  '177': { name: 'JP Nagar', lat: 12.9063, lng: 77.5857 },
-  '168': { name: 'Jayanagar', lat: 12.9308, lng: 77.5838 },
-  '82': { name: 'Indiranagar', lat: 12.9784, lng: 77.6408 },
-  '198': { name: 'Electronic City', lat: 12.8452, lng: 77.6602 },
+export const BENGALURU_WARDS: Record<
+  string,
+  {
+    name: string;
+    lat: number;
+    lng: number;
+    zone?: string;
+    areaSqKm?: number;
+    bounds?: [[number, number], [number, number]];
+  }
+> = {
+  '151': { name: 'Koramangala', lat: 12.9352, lng: 77.6245, zone: 'South' },
+  '174': { name: 'HSR Layout', lat: 12.9121, lng: 77.6446, zone: 'Bommanahalli' },
+  '177': { name: 'JP Nagar', lat: 12.9063, lng: 77.5857, zone: 'South' },
+  '168': { name: 'Jayanagar', lat: 12.9308, lng: 77.5838, zone: 'South' },
+  '82': { name: 'Indiranagar', lat: 12.9784, lng: 77.6408, zone: 'East' },
+  '198': {
+    name: 'Hemmigepura (RR Nagar)',
+    lat: 12.88193,
+    lng: 77.4855,
+    zone: 'Rajarajeshwari Nagar',
+    areaSqKm: 30.5,
+    bounds: [
+      [12.86193, 77.4655],
+      [12.90193, 77.5055],
+    ],
+  },
 };
 
 export const INITIAL_USERS: UserAccount[] = [];

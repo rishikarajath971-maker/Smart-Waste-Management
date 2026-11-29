@@ -6,6 +6,7 @@ import {
   Popup,
   Polyline,
   Circle,
+  Rectangle,
   useMap,
 } from 'react-leaflet';
 import L from 'leaflet';
@@ -84,7 +85,7 @@ function haversineKm(a: [number, number], b: [number, number]): number {
 export function BengaluruMap({
   wardNumber = '151',
   center,
-  zoom = 15,
+  zoom = 14,
   driverGpsActive = false,
   driverName,
   driverLat,
@@ -94,7 +95,12 @@ export function BengaluruMap({
   address,
   heightClass = 'h-80',
 }: BengaluruMapProps) {
-  const wardInfo = BENGALURU_WARDS[wardNumber];
+  const [selectedWard, setSelectedWard] = useState(wardNumber);
+  useEffect(() => {
+    setSelectedWard(wardNumber);
+  }, [wardNumber]);
+
+  const wardInfo = BENGALURU_WARDS[selectedWard];
   const fallbackCenter: [number, number] = useMemo(
     () => center || (wardInfo ? [wardInfo.lat, wardInfo.lng] : [12.9716, 77.5946]),
     [center, wardInfo]
@@ -144,7 +150,7 @@ export function BengaluruMap({
     distanceKm !== null ? Math.max(1, Math.round((distanceKm / 20) * 60)) : null;
 
   const isAnyGpsLive = Boolean(hasDriverCoords || trackingMyGps);
-  const areaLabel = wardInfo ? `${wardInfo.name} (Ward ${wardNumber})` : `Ward ${wardNumber}`;
+  const areaLabel = wardInfo ? `${wardInfo.name} (Ward ${selectedWard})` : `Ward ${selectedWard}`;
 
   return (
     <div className="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-md">
@@ -178,6 +184,27 @@ export function BengaluruMap({
                       : 'GPS OFFLINE'}
               </span>
               <span className="text-xs text-emerald-200">{areaLabel}</span>
+              <select
+                aria-label="Select BBMP Ward"
+                value={selectedWard}
+                onChange={(e) => setSelectedWard(e.target.value)}
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.16)',
+                  color: '#ffffff',
+                  border: '1px solid rgba(255,255,255,0.3)',
+                  borderRadius: '0.45rem',
+                  padding: '0.15rem 0.45rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  width: 'auto',
+                }}
+              >
+                {Object.entries(BENGALURU_WARDS).map(([num, info]) => (
+                  <option key={num} value={num} style={{ color: '#0f172a' }}>
+                    Ward {num} — {info.name}
+                  </option>
+                ))}
+              </select>
             </div>
             <h3 className="text-lg font-bold mt-1">
               {hasDriverCoords
@@ -238,9 +265,9 @@ export function BengaluruMap({
       {/* Live Map Viewport */}
       <div className={`relative w-full ${heightClass}`}>
         <MapContainer
-          key={`blr-map-${wardNumber}`}
+          key={`blr-map-${selectedWard}`}
           center={activeMapCenter}
-          zoom={zoom}
+          zoom={selectedWard === '198' ? 13 : zoom}
           scrollWheelZoom={false}
           className="h-full w-full z-0"
         >
@@ -249,6 +276,27 @@ export function BengaluruMap({
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <FollowVehicle position={activeMapCenter} />
+
+          {wardInfo?.bounds && (
+            <Rectangle
+              bounds={wardInfo.bounds}
+              pathOptions={{
+                color: '#047857',
+                weight: 2.5,
+                fillColor: '#10b981',
+                fillOpacity: 0.1,
+                dashArray: '6, 4',
+              }}
+            >
+              <Popup>
+                <div className="text-xs">
+                  <p className="font-bold">Ward {selectedWard} — {wardInfo.name}</p>
+                  {wardInfo.zone && <p>Zone: {wardInfo.zone}</p>}
+                  {wardInfo.areaSqKm && <p>Area: {wardInfo.areaSqKm} sq. km</p>}
+                </div>
+              </Popup>
+            </Rectangle>
+          )}
 
           {driverPos && (
             <Polyline

@@ -355,7 +355,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
                     <option value="177">Ward 177 — JP Nagar</option>
                     <option value="168">Ward 168 — Jayanagar</option>
                     <option value="82">Ward 82 — Indiranagar</option>
-                    <option value="198">Ward 198 — Electronic City</option>
+                    <option value="198">Ward 198 — Hemmigepura (RR Nagar)</option>
                   </select>
                 </div>
                 <div>
@@ -373,7 +373,14 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
               <>
                 <div>
                   <label>Assigned Ward Number</label>
-                  <input type="text" value={wardNumber} onChange={(e) => setWardNumber(e.target.value)} required />
+                  <select value={wardNumber} onChange={(e) => setWardNumber(e.target.value)}>
+                    <option value="151">Ward 151 — Koramangala</option>
+                    <option value="174">Ward 174 — HSR Layout</option>
+                    <option value="177">Ward 177 — JP Nagar</option>
+                    <option value="168">Ward 168 — Jayanagar</option>
+                    <option value="82">Ward 82 — Indiranagar</option>
+                    <option value="198">Ward 198 — Hemmigepura (RR Nagar)</option>
+                  </select>
                 </div>
                 <div>
                   <label>Vehicle Number (Optional)</label>
