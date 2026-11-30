@@ -6,6 +6,7 @@ import type {
   PlatformRules,
 } from '../types';
 import { generateCode } from '../utils/storage';
+import { WASTE_CATEGORIES, HOUSEHOLD_WASTE_ITEMS, type WasteCategoryId } from '../data/segregationData';
 import { BengaluruMap } from '../components/BengaluruMap';
 import { WasteChatbot } from '../components/WasteChatbot';
 import { SkeletonBox, ListSkeleton } from '../components/Skeleton';
@@ -65,6 +66,8 @@ export function ResidentDashboard({
 }: ResidentDashboardProps) {
   const [tab, setTab] = useState<ResidentTab>('home');
   const [loadingTab, setLoadingTab] = useState(false);
+  const [segSearch, setSegSearch] = useState('');
+  const [segFilter, setSegFilter] = useState<'all' | WasteCategoryId>('all');
 
   // Complaints state
   const [compSubTab, setCompSubTab] = useState<'new' | 'registered'>('new');
@@ -101,6 +104,8 @@ export function ResidentDashboard({
   const [editName, setEditName] = useState(user.name);
   const [editCallingName, setEditCallingName] = useState(user.callingName || '');
   const [editAddress, setEditAddress] = useState(user.address);
+  const [editDriverName, setEditDriverName] = useState(user.assignedDriverName || '');
+  const [editDriverEmail, setEditDriverEmail] = useState(user.assignedDriverEmail || '');
   const [pendingOtp, setPendingOtp] = useState<string | null>(null);
 
   useEffect(() => {
@@ -113,6 +118,8 @@ export function ResidentDashboard({
     setEditName(user.name);
     setEditCallingName(user.callingName || '');
     setEditAddress(user.address);
+    setEditDriverName(user.assignedDriverName || '');
+    setEditDriverEmail(user.assignedDriverEmail || '');
   }, [user]);
 
   const switchTab = (next: ResidentTab) => {
@@ -121,9 +128,20 @@ export function ResidentDashboard({
     setTimeout(() => setLoadingTab(false), 350);
   };
 
-  const assignedDriver = allUsers.find(
-    (u) => u.role === 'driver' && u.email.toLowerCase() === (user.assignedDriverEmail || '').toLowerCase()
-  );
+  // Strictly match ONLY the resident's own linked driver (by email, or name if email is unset)
+  const assignedDriver = user.assignedDriverEmail
+    ? allUsers.find(
+        (u) =>
+          u.role === 'driver' &&
+          u.email.toLowerCase() === user.assignedDriverEmail!.toLowerCase()
+      )
+    : user.assignedDriverName
+      ? allUsers.find(
+          (u) =>
+            u.role === 'driver' &&
+            u.name.toLowerCase() === user.assignedDriverName!.toLowerCase()
+        )
+      : undefined;
   const gpsIsOn = Boolean(assignedDriver?.gpsActive);
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -333,17 +351,34 @@ export function ResidentDashboard({
           <ListSkeleton rows={2} />
         </div>
       ) : tab === 'home' ? (
-        <BengaluruMap
-          wardNumber={user.wardNumber}
-          address={user.address}
-          driverName={assignedDriver?.name || user.assignedDriverName}
-          driverEmail={assignedDriver?.email || user.assignedDriverEmail}
-          driverGpsActive={gpsIsOn}
-          driverLat={assignedDriver?.gpsLat}
-          driverLng={assignedDriver?.gpsLng}
-          driverUpdatedAt={assignedDriver?.gpsUpdatedAt}
-          vehicleNumber={assignedDriver?.vehicleNumber}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          {!assignedDriver && (
+            <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', borderLeft: '4px solid var(--accent)' }}>
+              <div style={{ fontSize: '0.86rem' }}>
+                {!user.assignedDriverEmail && !user.assignedDriverName ? (
+                  <>No driver linked yet. Enter your <strong>Assigned Driver Email / Name</strong> in Profile &amp; Settings to track only your driver.</>
+                ) : (
+                  <>Linked to <strong>{user.assignedDriverName || user.assignedDriverEmail}</strong> — waiting for your driver to sign up or turn Live GPS ON.</>
+                )}
+              </div>
+              <button type="button" className="btn btn-outline" style={{ fontSize: '0.78rem', padding: '0.35rem 0.7rem' }} onClick={() => switchTab('settings')}>
+                Link / Edit Driver
+              </button>
+            </div>
+          )}
+          <BengaluruMap
+            wardNumber={user.wardNumber}
+            address={user.address}
+            driverName={assignedDriver?.name || user.assignedDriverName}
+            driverEmail={assignedDriver?.email || user.assignedDriverEmail}
+            driverGpsActive={gpsIsOn}
+            driverLat={assignedDriver?.gpsLat}
+            driverLng={assignedDriver?.gpsLng}
+            driverAccuracy={assignedDriver?.gpsAccuracy}
+            driverUpdatedAt={assignedDriver?.gpsUpdatedAt}
+            vehicleNumber={assignedDriver?.vehicleNumber}
+          />
+        </div>
       ) : tab === 'segregation' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div className="card" style={{ borderLeft: '5px solid var(--alert)' }}>
@@ -351,29 +386,70 @@ export function ResidentDashboard({
           </div>
 
           <div className="grid-2">
-            <div className="card">
-              <h4>Wet Waste (Green / Organic)</h4>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                Cooked/uncooked food leftovers, fruit & vegetable peels, tea leaves, eggshells, flowers, and garden trimmings.
-              </p>
+            {WASTE_CATEGORIES.map((cat) => (
+              <div key={cat.id} className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                  <h4>{cat.title}</h4>
+                  <span style={{ fontSize: '0.74rem', fontWeight: 700, padding: '0.2rem 0.55rem', borderRadius: '999px', backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border)' }}>
+                    {cat.binColor}
+                  </span>
+                </div>
+                <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>{cat.summary}</p>
+                <p style={{ fontSize: '0.82rem', marginTop: '0.4rem' }}><strong>Prep Tip:</strong> {cat.prepTip}</p>
+                <ul style={{ marginTop: '0.5rem', paddingLeft: '1.1rem', fontSize: '0.83rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  {cat.examples.map((ex, i) => (
+                    <li key={i}>{ex}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          <div className="card">
+            <h4>Common Household Waste Lookup ({HOUSEHOLD_WASTE_ITEMS.length} Everyday Items)</h4>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '0.25rem', marginBottom: '0.75rem' }}>
+              Search or filter the most commonly asked household items to see the exact bin and preparation rule.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem', alignItems: 'center' }}>
+              <div style={{ flex: '1 1 240px', position: 'relative' }}>
+                <input
+                  value={segSearch}
+                  onChange={(e) => setSegSearch(e.target.value)}
+                  placeholder="Search item (e.g. milk packet, pizza box, coconut, battery, diaper)..."
+                />
+              </div>
+              {(['all', 'wet', 'dry', 'hazardous', 'biomedical'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className={`btn ${segFilter === f ? 'btn-primary' : 'btn-outline'}`}
+                  style={{ fontSize: '0.78rem', padding: '0.35rem 0.65rem' }}
+                  onClick={() => setSegFilter(f)}
+                >
+                  {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
+                </button>
+              ))}
             </div>
-            <div className="card">
-              <h4>Dry Waste (Blue / Recyclable)</h4>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                Clean paper, cardboard, plastic bottles/containers, glass, metal cans, and dry packaging.
-              </p>
-            </div>
-            <div className="card">
-              <h4>Hazardous Waste</h4>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                Batteries, paint/chemical cans, CFL/tube lights, aerosol sprays, and pesticides. Keep separate from household bins.
-              </p>
-            </div>
-            <div className="card">
-              <h4>Biomedical & Sanitary Waste</h4>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                Diapers, sanitary pads, used masks, bandages, expired medicines, and sharps—wrap securely before disposal.
-              </p>
+
+            <div className="grid-2">
+              {HOUSEHOLD_WASTE_ITEMS.filter((entry) => {
+                const matchesCat = segFilter === 'all' || entry.category === segFilter;
+                const q = segSearch.trim().toLowerCase();
+                const matchesSearch =
+                  !q ||
+                  entry.item.toLowerCase().includes(q) ||
+                  entry.bin.toLowerCase().includes(q) ||
+                  entry.keywords.some((kw) => kw.includes(q));
+                return matchesCat && matchesSearch;
+              }).map((entry, idx) => (
+                <div key={idx} style={{ padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-secondary)', fontSize: '0.84rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', alignItems: 'start' }}>
+                    <strong>{entry.item}</strong>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 700, whiteSpace: 'nowrap', color: 'var(--primary)' }}>{entry.bin}</span>
+                  </div>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>{entry.tip}</p>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -714,7 +790,7 @@ export function ResidentDashboard({
           </div>
 
           <form onSubmit={startProfileSaveWithOtp} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <h4>Edit Saved Profile Details (Requires Email OTP)</h4>
+            <h4>Edit Saved Profile &amp; Assigned Driver (Requires Email OTP)</h4>
             <div>
               <label>Full Name</label>
               <input value={editName} onChange={(e) => setEditName(e.target.value)} required />
@@ -726,6 +802,16 @@ export function ResidentDashboard({
             <div>
               <label>Address</label>
               <input value={editAddress} onChange={(e) => setEditAddress(e.target.value)} required />
+            </div>
+            <div className="grid-2">
+              <div>
+                <label>Assigned Driver Name</label>
+                <input value={editDriverName} onChange={(e) => setEditDriverName(e.target.value)} placeholder="e.g., Driver Full Name" />
+              </div>
+              <div>
+                <label>Assigned Driver Email ID</label>
+                <input type="email" value={editDriverEmail} onChange={(e) => setEditDriverEmail(e.target.value)} placeholder="driver@example.com" />
+              </div>
             </div>
             <button type="submit" className="btn btn-primary">
               Send OTP & Save Profile Changes
@@ -743,6 +829,8 @@ export function ResidentDashboard({
                   name: editName,
                   callingName: editCallingName,
                   address: editAddress,
+                  assignedDriverName: editDriverName.trim() || undefined,
+                  assignedDriverEmail: editDriverEmail.trim().toLowerCase() || undefined,
                 });
                 setPendingOtp(null);
               }}

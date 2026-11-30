@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { UserAccount, UserRole } from './types';
 import { generateCode } from './utils/storage';
 import { OtpModal } from './components/OtpModal';
+import { SvgCaptcha, createCaptchaChallenge } from './components/SvgCaptcha';
 import { Shield, LogIn, UserPlus, Trash2 } from 'lucide-react';
 
 interface AuthScreenProps {
@@ -29,8 +30,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
   const [otpVerified, setOtpVerified] = useState(false);
 
   const [password, setPassword] = useState('');
-  const [captchaA] = useState(() => Math.floor(2 + Math.random() * 7));
-  const [captchaB] = useState(() => Math.floor(1 + Math.random() * 6));
+  const [captchaChallenge, setCaptchaChallenge] = useState(() => createCaptchaChallenge());
   const [captchaAnswer, setCaptchaAnswer] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
 
@@ -95,8 +95,10 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
       setSignupError('Password must be at least 6 characters.');
       return;
     }
-    if (Number(captchaAnswer) !== captchaA + captchaB) {
-      setSignupError('Incorrect Captcha answer.');
+    if (captchaAnswer.trim() !== captchaChallenge.code) {
+      setCaptchaAnswer('');
+      setCaptchaChallenge(createCaptchaChallenge());
+      setSignupError('Incorrect captcha digits. Please try the new captcha.');
       return;
     }
     if (!termsAccepted) {
@@ -317,10 +319,15 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </div>
 
-            <div>
-              <label>Captcha: What is {captchaA} + {captchaB}?</label>
-              <input type="number" value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.target.value)} placeholder="Enter sum" required />
-            </div>
+            <SvgCaptcha
+              challenge={captchaChallenge}
+              value={captchaAnswer}
+              onChange={setCaptchaAnswer}
+              onRefresh={() => {
+                setCaptchaAnswer('');
+                setCaptchaChallenge(createCaptchaChallenge());
+              }}
+            />
 
             <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500, cursor: 'pointer' }}>
               <input type="checkbox" checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} style={{ width: 'auto' }} />

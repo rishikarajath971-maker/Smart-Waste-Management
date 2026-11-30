@@ -6,7 +6,6 @@ import {
   Popup,
   Polyline,
   Circle,
-  Rectangle,
   useMap,
 } from 'react-leaflet';
 import L from 'leaflet';
@@ -41,6 +40,7 @@ interface BengaluruMapProps {
   driverEmail?: string;
   driverLat?: number;
   driverLng?: number;
+  driverAccuracy?: number;
   driverUpdatedAt?: string;
   vehicleNumber?: string;
   address?: string;
@@ -90,6 +90,7 @@ export function BengaluruMap({
   driverName,
   driverLat,
   driverLng,
+  driverAccuracy,
   driverUpdatedAt,
   vehicleNumber,
   address,
@@ -140,12 +141,12 @@ export function BengaluruMap({
     ? [driverLat as number, driverLng as number]
     : null;
 
-  const userTargetPos: [number, number] = myCoords || fallbackCenter;
   const activeMapCenter: [number, number] = driverPos || myCoords || fallbackCenter;
 
-  const distanceKm = driverPos
-    ? Number(haversineKm(driverPos, userTargetPos).toFixed(2))
-    : null;
+  const distanceKm =
+    driverPos && myCoords
+      ? Number(haversineKm(driverPos, myCoords).toFixed(2))
+      : null;
   const etaMinutes =
     distanceKm !== null ? Math.max(1, Math.round((distanceKm / 20) * 60)) : null;
 
@@ -208,9 +209,11 @@ export function BengaluruMap({
             </div>
             <h3 className="text-lg font-bold mt-1">
               {hasDriverCoords
-                ? distanceKm !== null && distanceKm <= 0.1
-                  ? 'Waste collection vehicle has arrived nearby!'
-                  : `Vehicle is ${distanceKm} km away`
+                ? distanceKm !== null
+                  ? distanceKm <= 0.1
+                    ? 'Waste collection vehicle has arrived nearby!'
+                    : `Vehicle is ${distanceKm} km away from your GPS`
+                  : `Driver live at ${driverPos![0].toFixed(5)}, ${driverPos![1].toFixed(5)}`
                 : trackingMyGps && myCoords
                   ? `Tracking your live GPS (${myCoords[0].toFixed(5)}, ${myCoords[1].toFixed(5)})`
                   : driverGpsActive
@@ -277,30 +280,9 @@ export function BengaluruMap({
           />
           <FollowVehicle position={activeMapCenter} />
 
-          {wardInfo?.bounds && (
-            <Rectangle
-              bounds={wardInfo.bounds}
-              pathOptions={{
-                color: '#047857',
-                weight: 2.5,
-                fillColor: '#10b981',
-                fillOpacity: 0.1,
-                dashArray: '6, 4',
-              }}
-            >
-              <Popup>
-                <div className="text-xs">
-                  <p className="font-bold">Ward {selectedWard} — {wardInfo.name}</p>
-                  {wardInfo.zone && <p>Zone: {wardInfo.zone}</p>}
-                  {wardInfo.areaSqKm && <p>Area: {wardInfo.areaSqKm} sq. km</p>}
-                </div>
-              </Popup>
-            </Rectangle>
-          )}
-
-          {driverPos && (
+          {driverPos && myCoords && (
             <Polyline
-              positions={[driverPos, userTargetPos]}
+              positions={[driverPos, myCoords]}
               pathOptions={{
                 color: '#059669',
                 weight: 5,
@@ -336,22 +318,36 @@ export function BengaluruMap({
           )}
 
           {driverPos && (
-            <Marker position={driverPos} icon={truckIcon}>
-              <Popup>
-                <div className="text-xs">
-                  <p className="font-bold">
-                    {driverName || 'Assigned Driver'}
-                    {vehicleNumber ? ` • ${vehicleNumber}` : ''}
-                  </p>
-                  <p className="text-slate-600">
-                    {driverPos[0].toFixed(5)}, {driverPos[1].toFixed(5)}
-                  </p>
-                  {driverUpdatedAt && (
-                    <p className="text-slate-500 mt-0.5">Updated: {driverUpdatedAt}</p>
-                  )}
-                </div>
-              </Popup>
-            </Marker>
+            <>
+              <Circle
+                center={driverPos}
+                radius={Math.min(Math.max(driverAccuracy || 40, 25), 250)}
+                pathOptions={{
+                  color: '#047857',
+                  fillColor: '#34d399',
+                  fillOpacity: 0.18,
+                }}
+              />
+              <Marker position={driverPos} icon={truckIcon}>
+                <Popup>
+                  <div className="text-xs">
+                    <p className="font-bold">
+                      {driverName || 'Assigned Driver'}
+                      {vehicleNumber ? ` • ${vehicleNumber}` : ''}
+                    </p>
+                    <p className="text-slate-600">
+                      {driverPos[0].toFixed(5)}, {driverPos[1].toFixed(5)}
+                    </p>
+                    {typeof driverAccuracy === 'number' && (
+                      <p className="text-slate-500">Accuracy: ±{Math.round(driverAccuracy)} m</p>
+                    )}
+                    {driverUpdatedAt && (
+                      <p className="text-slate-500 mt-0.5">Updated: {driverUpdatedAt}</p>
+                    )}
+                  </div>
+                </Popup>
+              </Marker>
+            </>
           )}
         </MapContainer>
 
