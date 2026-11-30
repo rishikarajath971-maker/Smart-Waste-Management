@@ -5,6 +5,7 @@ import type {
   PlatformRules,
 } from '../types';
 import { generateCode } from '../utils/storage';
+import { WASTE_CATEGORIES, HOUSEHOLD_WASTE_ITEMS } from '../data/segregationData';
 import { OtpModal } from '../components/OtpModal';
 import { BengaluruMap } from '../components/BengaluruMap';
 import { Navigation, Recycle, FileWarning, UserCog, ChevronDown, ChevronUp } from 'lucide-react';
@@ -231,21 +232,33 @@ export function DriverDashboard({
             <strong>Civic Warning:</strong> {rules.civicWarnings}
           </div>
           <div className="grid-2">
-            <div className="card">
-              <h4>Wet Waste</h4>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Food scraps, vegetable/fruit peels, flowers & garden waste.</p>
-            </div>
-            <div className="card">
-              <h4>Dry Waste</h4>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Clean plastic, paper, cardboard, metal & glass.</p>
-            </div>
-            <div className="card">
-              <h4>Hazardous Waste</h4>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Batteries, paints, bulbs & chemicals—must stay separated.</p>
-            </div>
-            <div className="card">
-              <h4>Biomedical Waste</h4>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Sanitary pads, diapers, syringes & medical dressings—securely wrapped.</p>
+            {WASTE_CATEGORIES.map((cat) => (
+              <div key={cat.id} className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                  <h4>{cat.title}</h4>
+                  <span style={{ fontSize: '0.74rem', fontWeight: 700, padding: '0.2rem 0.55rem', borderRadius: '999px', backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border)' }}>
+                    {cat.binColor}
+                  </span>
+                </div>
+                <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>{cat.summary}</p>
+                <p style={{ fontSize: '0.82rem', marginTop: '0.4rem' }}><strong>Collection Check:</strong> {cat.prepTip}</p>
+                <ul style={{ marginTop: '0.5rem', paddingLeft: '1.1rem', fontSize: '0.83rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  {cat.examples.map((ex, i) => (
+                    <li key={i}>{ex}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <div className="card">
+            <h4>Common Household Items Reference ({HOUSEHOLD_WASTE_ITEMS.length} Items)</h4>
+            <div className="grid-2" style={{ marginTop: '0.65rem' }}>
+              {HOUSEHOLD_WASTE_ITEMS.map((entry, idx) => (
+                <div key={idx} style={{ padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-secondary)', fontSize: '0.83rem' }}>
+                  <strong>{entry.item}</strong> → <span style={{ fontWeight: 700 }}>{entry.bin}</span>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>{entry.tip}</p>
+                </div>
+              ))}
             </div>
           </div>
         </div>

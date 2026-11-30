@@ -6,6 +6,7 @@ import type {
   PlatformRules,
 } from '../types';
 import { generateCode } from '../utils/storage';
+import { WASTE_CATEGORIES, HOUSEHOLD_WASTE_ITEMS, type WasteCategoryId } from '../data/segregationData';
 import { BengaluruMap } from '../components/BengaluruMap';
 import { WasteChatbot } from '../components/WasteChatbot';
 import { SkeletonBox, ListSkeleton } from '../components/Skeleton';
@@ -65,6 +66,8 @@ export function ResidentDashboard({
 }: ResidentDashboardProps) {
   const [tab, setTab] = useState<ResidentTab>('home');
   const [loadingTab, setLoadingTab] = useState(false);
+  const [segSearch, setSegSearch] = useState('');
+  const [segFilter, setSegFilter] = useState<'all' | WasteCategoryId>('all');
 
   // Complaints state
   const [compSubTab, setCompSubTab] = useState<'new' | 'registered'>('new');
@@ -375,29 +378,70 @@ export function ResidentDashboard({
           </div>
 
           <div className="grid-2">
-            <div className="card">
-              <h4>Wet Waste (Green / Organic)</h4>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                Cooked/uncooked food leftovers, fruit & vegetable peels, tea leaves, eggshells, flowers, and garden trimmings.
-              </p>
+            {WASTE_CATEGORIES.map((cat) => (
+              <div key={cat.id} className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                  <h4>{cat.title}</h4>
+                  <span style={{ fontSize: '0.74rem', fontWeight: 700, padding: '0.2rem 0.55rem', borderRadius: '999px', backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border)' }}>
+                    {cat.binColor}
+                  </span>
+                </div>
+                <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>{cat.summary}</p>
+                <p style={{ fontSize: '0.82rem', marginTop: '0.4rem' }}><strong>Prep Tip:</strong> {cat.prepTip}</p>
+                <ul style={{ marginTop: '0.5rem', paddingLeft: '1.1rem', fontSize: '0.83rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  {cat.examples.map((ex, i) => (
+                    <li key={i}>{ex}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          <div className="card">
+            <h4>Common Household Waste Lookup ({HOUSEHOLD_WASTE_ITEMS.length} Everyday Items)</h4>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '0.25rem', marginBottom: '0.75rem' }}>
+              Search or filter the most commonly asked household items to see the exact bin and preparation rule.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem', alignItems: 'center' }}>
+              <div style={{ flex: '1 1 240px', position: 'relative' }}>
+                <input
+                  value={segSearch}
+                  onChange={(e) => setSegSearch(e.target.value)}
+                  placeholder="Search item (e.g. milk packet, pizza box, coconut, battery, diaper)..."
+                />
+              </div>
+              {(['all', 'wet', 'dry', 'hazardous', 'biomedical'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className={`btn ${segFilter === f ? 'btn-primary' : 'btn-outline'}`}
+                  style={{ fontSize: '0.78rem', padding: '0.35rem 0.65rem' }}
+                  onClick={() => setSegFilter(f)}
+                >
+                  {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
+                </button>
+              ))}
             </div>
-            <div className="card">
-              <h4>Dry Waste (Blue / Recyclable)</h4>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                Clean paper, cardboard, plastic bottles/containers, glass, metal cans, and dry packaging.
-              </p>
-            </div>
-            <div className="card">
-              <h4>Hazardous Waste</h4>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                Batteries, paint/chemical cans, CFL/tube lights, aerosol sprays, and pesticides. Keep separate from household bins.
-              </p>
-            </div>
-            <div className="card">
-              <h4>Biomedical & Sanitary Waste</h4>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                Diapers, sanitary pads, used masks, bandages, expired medicines, and sharps—wrap securely before disposal.
-              </p>
+
+            <div className="grid-2">
+              {HOUSEHOLD_WASTE_ITEMS.filter((entry) => {
+                const matchesCat = segFilter === 'all' || entry.category === segFilter;
+                const q = segSearch.trim().toLowerCase();
+                const matchesSearch =
+                  !q ||
+                  entry.item.toLowerCase().includes(q) ||
+                  entry.bin.toLowerCase().includes(q) ||
+                  entry.keywords.some((kw) => kw.includes(q));
+                return matchesCat && matchesSearch;
+              }).map((entry, idx) => (
+                <div key={idx} style={{ padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-secondary)', fontSize: '0.84rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', alignItems: 'start' }}>
+                    <strong>{entry.item}</strong>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 700, whiteSpace: 'nowrap', color: 'var(--primary)' }}>{entry.bin}</span>
+                  </div>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>{entry.tip}</p>
+                </div>
+              ))}
             </div>
           </div>
 
