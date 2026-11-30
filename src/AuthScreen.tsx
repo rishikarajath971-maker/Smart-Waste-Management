@@ -2,15 +2,17 @@ import { useState } from 'react';
 import type { UserAccount, UserRole } from './types';
 import { generateCode } from './utils/storage';
 import { OtpModal } from './components/OtpModal';
-import { Shield, LogIn, UserPlus } from 'lucide-react';
+import { Shield, LogIn, UserPlus, Trash2 } from 'lucide-react';
 
 interface AuthScreenProps {
   users: UserAccount[];
   onLoginSuccess: (user: UserAccount) => void;
   onRegisterSuccess: (newUser: UserAccount) => void;
+  onDeleteUser: (userId: string) => void;
+  onDeleteAllUsers: () => void;
 }
 
-export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess }: AuthScreenProps) {
+export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteUser, onDeleteAllUsers }: AuthScreenProps) {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
 
   // Login state
@@ -41,8 +43,9 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess }: AuthScr
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [wardNumber, setWardNumber] = useState('151');
-  const [assignedDriverName, setAssignedDriverName] = useState('Ramesh Kumar');
-  const [assignedDriverEmail, setAssignedDriverEmail] = useState('driver@blr.in');
+  const [assignedDriverName, setAssignedDriverName] = useState('');
+  const [assignedDriverEmail, setAssignedDriverEmail] = useState('');
+  const [vehicleNumber, setVehicleNumber] = useState('');
   const [communityName, setCommunityName] = useState('');
   const [serviceAreas, setServiceAreas] = useState('Koramangala, HSR Layout');
   const [activities, setActivities] = useState('Community cleanups & segregation awareness');
@@ -59,7 +62,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess }: AuthScr
         u.role === loginRole
     );
     if (!found) {
-      setLoginError('Invalid email, password, or selected role. Try demo accounts below or sign up.');
+      setLoginError('Invalid email, password, or selected role. Please check your credentials or sign up.');
       return;
     }
     if (!found.approved && found.role !== 'resident') {
@@ -133,9 +136,10 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess }: AuthScr
       phone: phone.trim(),
       address: address.trim(),
       wardNumber: finalRole === 'resident' ? wardNumber : undefined,
-      assignedDriverName: finalRole === 'resident' ? assignedDriverName : undefined,
-      assignedDriverEmail: finalRole === 'resident' ? assignedDriverEmail : undefined,
+      assignedDriverName: finalRole === 'resident' && assignedDriverName.trim() ? assignedDriverName.trim() : undefined,
+      assignedDriverEmail: finalRole === 'resident' && assignedDriverEmail.trim() ? assignedDriverEmail.trim().toLowerCase() : undefined,
       assignedWard: finalRole === 'driver' ? wardNumber : undefined,
+      vehicleNumber: finalRole === 'driver' && vehicleNumber.trim() ? vehicleNumber.trim() : undefined,
       gpsActive: finalRole === 'driver' ? false : undefined,
       approved: finalRole === 'resident' || finalRole === 'admin',
       civicGrade: finalRole === 'resident' ? 4.5 : undefined,
@@ -150,10 +154,6 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess }: AuthScr
     onRegisterSuccess(newUser);
   };
 
-  const quickDemoLogin = (demoEmail: string, demoRole: UserRole) => {
-    const found = users.find((u) => u.email === demoEmail && u.role === demoRole);
-    if (found) onLoginSuccess(found);
-  };
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.25rem', backgroundColor: 'var(--bg-secondary)' }}>
@@ -219,31 +219,54 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess }: AuthScr
               Sign In
             </button>
 
-            <div style={{ marginTop: '0.5rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
-              <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.45rem', color: 'var(--text-muted)' }}>
-                Quick Demo Logins (for testing):
+            {users.length > 0 && (
+              <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                    Existing Logins ({users.length})
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-alert"
+                    style={{ fontSize: '0.75rem', padding: '0.25rem 0.55rem' }}
+                    onClick={onDeleteAllUsers}
+                  >
+                    <Trash2 size={13} /> Delete All Logins
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  {users.map((u) => (
+                    <div
+                      key={u.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        padding: '0.5rem 0.65rem',
+                        borderRadius: '8px',
+                        border: '1px solid var(--border)',
+                        backgroundColor: 'var(--bg-secondary)',
+                        fontSize: '0.82rem',
+                      }}
+                    >
+                      <div>
+                        <strong>{u.name}</strong> ({u.role.replace('_', ' ').toUpperCase()})
+                        <div style={{ color: 'var(--text-muted)', fontSize: '0.76rem' }}>{u.email}</div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-alert"
+                        style={{ fontSize: '0.74rem', padding: '0.25rem 0.55rem' }}
+                        onClick={() => onDeleteUser(u.id)}
+                      >
+                        <Trash2 size={13} /> Delete
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                <button type="button" className="btn btn-outline" style={{ fontSize: '0.78rem', padding: '0.3rem 0.6rem' }} onClick={() => quickDemoLogin('resident@blr.in', 'resident')}>
-                  Resident
-                </button>
-                <button type="button" className="btn btn-outline" style={{ fontSize: '0.78rem', padding: '0.3rem 0.6rem' }} onClick={() => quickDemoLogin('driver@blr.in', 'driver')}>
-                  Driver
-                </button>
-                <button type="button" className="btn btn-outline" style={{ fontSize: '0.78rem', padding: '0.3rem 0.6rem' }} onClick={() => quickDemoLogin('clearing@blr.in', 'clearing_staff')}>
-                  Clearing Staff
-                </button>
-                <button type="button" className="btn btn-outline" style={{ fontSize: '0.78rem', padding: '0.3rem 0.6rem' }} onClick={() => quickDemoLogin('govt@blr.in', 'govt_worker')}>
-                  Govt Worker
-                </button>
-                <button type="button" className="btn btn-outline" style={{ fontSize: '0.78rem', padding: '0.3rem 0.6rem' }} onClick={() => quickDemoLogin('admin@blr.in', 'admin')}>
-                  Admin
-                </button>
-                <button type="button" className="btn btn-outline" style={{ fontSize: '0.78rem', padding: '0.3rem 0.6rem' }} onClick={() => quickDemoLogin('greenblr@ngo.org', 'partner')}>
-                  NGO / Partner
-                </button>
-              </div>
-            </div>
+            )}
           </form>
         ) : step === 1 ? (
           <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -332,25 +355,38 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess }: AuthScr
                     <option value="177">Ward 177 — JP Nagar</option>
                     <option value="168">Ward 168 — Jayanagar</option>
                     <option value="82">Ward 82 — Indiranagar</option>
-                    <option value="198">Ward 198 — Electronic City</option>
+                    <option value="198">Ward 198 — Hemmigepura (RR Nagar)</option>
                   </select>
                 </div>
                 <div>
-                  <label>Assigned Driver Name</label>
-                  <input type="text" value={assignedDriverName} onChange={(e) => setAssignedDriverName(e.target.value)} required />
+                  <label>Assigned Driver Name (Optional)</label>
+                  <input type="text" value={assignedDriverName} onChange={(e) => setAssignedDriverName(e.target.value)} placeholder="e.g., Driver Full Name" />
                 </div>
                 <div>
-                  <label>Assigned Driver Email ID</label>
-                  <input type="email" value={assignedDriverEmail} onChange={(e) => setAssignedDriverEmail(e.target.value)} required />
+                  <label>Assigned Driver Email ID (Optional)</label>
+                  <input type="email" value={assignedDriverEmail} onChange={(e) => setAssignedDriverEmail(e.target.value)} placeholder="driver@example.com" />
                 </div>
               </>
             )}
 
             {finalRole === 'driver' && (
-              <div>
-                <label>Assigned Ward Number</label>
-                <input type="text" value={wardNumber} onChange={(e) => setWardNumber(e.target.value)} required />
-              </div>
+              <>
+                <div>
+                  <label>Assigned Ward Number</label>
+                  <select value={wardNumber} onChange={(e) => setWardNumber(e.target.value)}>
+                    <option value="151">Ward 151 — Koramangala</option>
+                    <option value="174">Ward 174 — HSR Layout</option>
+                    <option value="177">Ward 177 — JP Nagar</option>
+                    <option value="168">Ward 168 — Jayanagar</option>
+                    <option value="82">Ward 82 — Indiranagar</option>
+                    <option value="198">Ward 198 — Hemmigepura (RR Nagar)</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Vehicle Number (Optional)</label>
+                  <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)} placeholder="e.g., KA-01-XX-0000" />
+                </div>
+              </>
             )}
 
             {finalRole === 'partner' && (

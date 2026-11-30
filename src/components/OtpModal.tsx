@@ -63,7 +63,7 @@ export function OtpModal({ title, email, otpCode, onVerified, onClose }: OtpModa
             fontSize: '0.9rem',
           }}
         >
-          Demo Email OTP Code: <strong>{otpCode}</strong>
+          Verification OTP Code: <strong>{otpCode}</strong>
         </div>
 
         <form onSubmit={handleVerify} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>

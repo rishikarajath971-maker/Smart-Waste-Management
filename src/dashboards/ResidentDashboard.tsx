@@ -338,7 +338,11 @@ export function ResidentDashboard({
           address={user.address}
           driverName={assignedDriver?.name || user.assignedDriverName}
           driverEmail={assignedDriver?.email || user.assignedDriverEmail}
-          gpsActive={gpsIsOn}
+          driverGpsActive={gpsIsOn}
+          driverLat={assignedDriver?.gpsLat}
+          driverLng={assignedDriver?.gpsLng}
+          driverUpdatedAt={assignedDriver?.gpsUpdatedAt}
+          vehicleNumber={assignedDriver?.vehicleNumber}
         />
       ) : tab === 'segregation' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -645,9 +649,9 @@ export function ResidentDashboard({
 
             {payingBookingId && (
               <div className="card" style={{ marginTop: '0.85rem', borderColor: 'var(--primary)' }}>
-                <strong>Simulated Checkout for {payingBookingId}</strong>
+                <strong>Payment Checkout for {payingBookingId}</strong>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0.35rem 0 0.65rem' }}>
-                  UPI / Card / NetBanking demo confirmation for your pickup request.
+                  Confirm UPI / Card / NetBanking payment for your pickup request.
                 </p>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <button

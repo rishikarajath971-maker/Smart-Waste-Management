@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   UserAccount,
-  ServiceBooking,
+  Complaint,
+  PlatformRules,
 } from '../types';
 import { generateCode } from '../utils/storage';
 import { OtpModal } from '../components/OtpModal';
+import { BengaluruMap } from '../components/BengaluruMap';
 import { Navigation, Recycle, FileWarning, UserCog, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface DriverDashboardProps {
@@ -14,6 +16,7 @@ interface DriverDashboardProps {
   rules: PlatformRules;
   theme: 'light' | 'dark';
   onToggleDriverGps: (active: boolean) => void;
+  onUpdateDriverLocation: (lat: number, lng: number) => void;
   onGradeResident: (residentEmail: string, score: number) => void;
   onAddComplaint: (c: Complaint) => void;
   onUpdateProfile: (updated: UserAccount) => void;
@@ -28,6 +31,7 @@ export function DriverDashboard({
   rules,
   theme,
   onToggleDriverGps,
+  onUpdateDriverLocation,
   onGradeResident,
   onAddComplaint,
   onUpdateProfile,
@@ -36,9 +40,30 @@ export function DriverDashboard({
 }: DriverDashboardProps) {
   // Strictly 4 pages for Drivers (Other Services excluded)
   const [page, setPage] = useState<'gps' | 'segregation' | 'complaints' | 'settings'>('gps');
+  const [gpsError, setGpsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user.gpsActive) return;
+    if (!('geolocation' in navigator)) {
+      setGpsError('Geolocation is not supported by your browser.');
+      return;
+    }
+    setGpsError(null);
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        setGpsError(null);
+        onUpdateDriverLocation(pos.coords.latitude, pos.coords.longitude);
+      },
+      (err) => {
+        setGpsError(err.message || 'Unable to access your GPS location.');
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [user.gpsActive]);
 
   const residents = allUsers.filter((u) => u.role === 'resident');
-  const [selectedResidentEmail, setSelectedResidentEmail] = useState(residents[0]?.email || 'resident@blr.in');
+  const [selectedResidentEmail, setSelectedResidentEmail] = useState(residents[0]?.email || '');
   const [ratingScore, setRatingScore] = useState(5);
   const [ratingSaved, setRatingSaved] = useState(false);
 
@@ -94,9 +119,9 @@ export function DriverDashboard({
           <div className="card">
             <h3>Live Truck GPS Control (Ward {user.assignedWard || '151'})</h3>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-              Turn live GPS tracking ON when starting collection in your ward so assigned residents can track your truck and receive an alert.
+              Turn live GPS tracking ON when starting collection in your ward to broadcast your real device coordinates to assigned residents.
             </p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginTop: '1rem' }}>
               <button
                 type="button"
                 className={`btn ${user.gpsActive ? 'btn-alert' : 'btn-primary'}`}
@@ -109,11 +134,33 @@ export function DriverDashboard({
                 Current Status: {user.gpsActive ? 'GPS ACTIVE (Live)' : 'GPS OFF'}
               </span>
             </div>
+            {user.gpsActive && typeof user.gpsLat === 'number' && typeof user.gpsLng === 'number' && (
+              <p style={{ fontSize: '0.85rem', marginTop: '0.65rem', color: 'var(--text-muted)' }}>
+                Live Coordinates: <strong>{user.gpsLat.toFixed(5)}, {user.gpsLng.toFixed(5)}</strong> (Updated: {user.gpsUpdatedAt})
+              </p>
+            )}
+            {gpsError && (
+              <p style={{ fontSize: '0.85rem', marginTop: '0.65rem', color: 'var(--alert)' }}>
+                GPS Error: {gpsError}
+              </p>
+            )}
           </div>
+
+          <BengaluruMap
+            wardNumber={user.assignedWard || '151'}
+            driverGpsActive={Boolean(user.gpsActive)}
+            driverName={user.name}
+            driverLat={user.gpsLat}
+            driverLng={user.gpsLng}
+            driverUpdatedAt={user.gpsUpdatedAt}
+            vehicleNumber={user.vehicleNumber}
+            heightClass="h-72"
+          />
 
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (!selectedResidentEmail) return;
               onGradeResident(selectedResidentEmail, ratingScore);
               setRatingSaved(true);
             }}
@@ -123,12 +170,16 @@ export function DriverDashboard({
             <h4>Rate / Grade Resident on Waste Segregation & Behavior</h4>
             <div>
               <label>Select Resident</label>
-              <select value={selectedResidentEmail} onChange={(e) => setSelectedResidentEmail(e.target.value)}>
-                {residents.map((r) => (
-                  <option key={r.id} value={r.email}>
-                    {r.name} ({r.email}) — Current Grade: {(r.civicGrade ?? 4.5).toFixed(1)}/5
-                  </option>
-                ))}
+              <select value={selectedResidentEmail} onChange={(e) => setSelectedResidentEmail(e.target.value)} disabled={residents.length === 0}>
+                {residents.length === 0 ? (
+                  <option value="">No residents registered yet</option>
+                ) : (
+                  residents.map((r) => (
+                    <option key={r.id} value={r.email}>
+                      {r.name} ({r.email}) — Current Grade: {(r.civicGrade ?? 4.5).toFixed(1)}/5
+                    </option>
+                  ))
+                )}
               </select>
             </div>
             <div>

@@ -21,6 +21,10 @@ export interface UserAccount {
   assignedDriverEmail?: string;
   assignedWard?: string;
   gpsActive?: boolean;
+  gpsLat?: number;
+  gpsLng?: number;
+  gpsUpdatedAt?: string;
+  vehicleNumber?: string;
   approved: boolean;
   civicGrade?: number;
   gradeCount?: number;

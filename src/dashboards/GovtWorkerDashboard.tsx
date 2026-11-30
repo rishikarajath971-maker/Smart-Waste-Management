@@ -87,7 +87,11 @@ export function GovtWorkerDashboard({
                     <button
                       type="button"
                       className="btn btn-primary"
-                      onClick={() => onAssignComplaint(c.id, selectedStaff[c.id] || clearingStaff[0]?.email || 'clearing@blr.in')}
+                      onClick={() => {
+                        const staffEmail = selectedStaff[c.id] || clearingStaff[0]?.email;
+                        if (staffEmail) onAssignComplaint(c.id, staffEmail);
+                      }}
+                      disabled={clearingStaff.length === 0}
                     >
                       Assign Staff
                     </button>
