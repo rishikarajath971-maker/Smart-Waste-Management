@@ -25,7 +25,7 @@ const KEYS = {
   TICKETS: 'blr_waste_tickets',
   RULES: 'blr_waste_rules',
   THEME: 'blr_waste_theme',
-  DEMO_CLEARED_FLAG: 'blr_demo_and_logins_cleared_v2',
+  DEMO_CLEARED_FLAG: 'blr_demo_and_logins_cleared_v3',
 };
 
 const DEMO_COMPLAINT_IDS = new Set(['CMP-1001']);
