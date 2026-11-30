@@ -50,6 +50,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
   const [serviceAreas, setServiceAreas] = useState('Koramangala, HSR Layout');
   const [activities, setActivities] = useState('Community cleanups & segregation awareness');
   const [serviceType, setServiceType] = useState<'Free' | 'Paid'>('Free');
+  const [partnerUpiId, setPartnerUpiId] = useState('');
   const [partnerCategory, setPartnerCategory] = useState<'NGO' | 'Bulky Waste' | 'Recyclable' | 'Cleaning Services'>('NGO');
   const [signupError, setSignupError] = useState('');
 
@@ -117,6 +118,10 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
       setSignupError('Please fill in Name, Phone Number, and Address.');
       return;
     }
+    if (finalRole === 'partner' && serviceType === 'Paid' && !partnerUpiId.trim()) {
+      setSignupError('Please enter a UPI ID for your paid partner service.');
+      return;
+    }
 
     const prefixMap: Record<UserRole, string> = {
       resident: 'BLR-RES',
@@ -151,6 +156,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
       activities: finalRole === 'partner' ? activities : undefined,
       serviceType: finalRole === 'partner' ? serviceType : undefined,
       partnerCategory: finalRole === 'partner' ? partnerCategory : undefined,
+      partnerUpiId: finalRole === 'partner' ? partnerUpiId.trim() || undefined : undefined,
     };
 
     onRegisterSuccess(newUser);
@@ -422,6 +428,22 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
                     <option value="Paid">Paid Service</option>
                   </select>
                 </div>
+                <div>
+                  <label>Services Offered / Activities</label>
+                  <textarea rows={2} value={activities} onChange={(e) => setActivities(e.target.value)} />
+                </div>
+                {serviceType === 'Paid' && (
+                  <div>
+                    <label>Partner UPI ID</label>
+                    <input
+                      type="text"
+                      value={partnerUpiId}
+                      onChange={(e) => setPartnerUpiId(e.target.value)}
+                      placeholder="name@bank"
+                      required
+                    />
+                  </div>
+                )}
               </>
             )}
 

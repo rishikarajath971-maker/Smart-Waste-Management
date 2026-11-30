@@ -11,6 +11,10 @@ import { BengaluruMap } from '../components/BengaluruMap';
 import { WasteChatbot } from '../components/WasteChatbot';
 import { SkeletonBox, ListSkeleton } from '../components/Skeleton';
 import { OtpModal } from '../components/OtpModal';
+import { DEMO_DRIVER_ID } from '../data/seedData';
+import { SERVICE_RATES, type ServiceRateSpec } from '../data/serviceRates';
+import { createUpiPaymentUri, DEMO_PARTNER_UPI_ID } from '../utils/payments';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   MapPin,
   Recycle,
@@ -19,7 +23,6 @@ import {
   UserCog,
   ChevronDown,
   ChevronUp,
-  Search,
   CheckCircle,
   CreditCard,
   Award,
@@ -39,12 +42,27 @@ interface ResidentDashboardProps {
   onCancelBooking: (id: string) => void;
   onPayBooking: (id: string) => void;
   onUpdateProfile: (updated: UserAccount) => void;
+  onUpdateResidentLocation: (updated: UserAccount) => void;
   onToggleTheme: () => void;
   onOpenAccountModal: () => void;
   onSetDefaultAccount: () => void;
 }
 
 type ResidentTab = 'home' | 'segregation' | 'complaints' | 'services' | 'settings';
+
+const SERVICE_RATE_KEY_BY_TILE: Record<
+  ServiceBooking['serviceTile'],
+  keyof typeof SERVICE_RATES
+> = {
+  'Bulky Waste Pickup': 'bulkyPickup',
+  'Recyclable Pickup': 'recyclablePickup',
+  'Apartment Bulk Pickup': 'apartmentBulk',
+  'Cleaning & Waste System Services': 'premisesCleaning',
+  'Eco Supplies & Bins': 'ecoSupplies',
+};
+
+const getServiceRate = (tile: ServiceBooking['serviceTile']): ServiceRateSpec =>
+  SERVICE_RATES[SERVICE_RATE_KEY_BY_TILE[tile]];
 
 export function ResidentDashboard({
   user,
@@ -60,6 +78,7 @@ export function ResidentDashboard({
   onCancelBooking,
   onPayBooking,
   onUpdateProfile,
+  onUpdateResidentLocation,
   onToggleTheme,
   onOpenAccountModal,
   onSetDefaultAccount,
@@ -99,6 +118,8 @@ export function ResidentDashboard({
   const [showProhibitedWarning, setShowProhibitedWarning] = useState(false);
   const [lastBookingId, setLastBookingId] = useState<string | null>(null);
   const [payingBookingId, setPayingBookingId] = useState<string | null>(null);
+  const [homeLocationStatus, setHomeLocationStatus] = useState<string | null>(null);
+  const [isSavingHomeLocation, setIsSavingHomeLocation] = useState(false);
 
   // Profile & OTP edit state
   const [editName, setEditName] = useState(user.name);
@@ -144,6 +165,42 @@ export function ResidentDashboard({
       : undefined;
   const gpsIsOn = Boolean(assignedDriver?.gpsActive);
 
+  const saveResidentHomeLocation = () => {
+    if (!('geolocation' in navigator)) {
+      setHomeLocationStatus('Location services are not supported by this browser.');
+      return;
+    }
+
+    setIsSavingHomeLocation(true);
+    setHomeLocationStatus('Requesting your location permission...');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const updatedAt = new Date().toLocaleString();
+        onUpdateResidentLocation({
+          ...user,
+          residentLat: coords.latitude,
+          residentLng: coords.longitude,
+          residentLocationUpdatedAt: updatedAt,
+        });
+        setHomeLocationStatus(
+          `Home location saved at ${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}.`
+        );
+        setIsSavingHomeLocation(false);
+      },
+      (error) => {
+        const message =
+          error.code === error.PERMISSION_DENIED
+            ? 'Location permission was denied. Allow location access in your browser to save it.'
+            : error.code === error.POSITION_UNAVAILABLE
+              ? 'Your location is currently unavailable. Try again when GPS is available.'
+              : 'The location request timed out. Please try again.';
+        setHomeLocationStatus(message);
+        setIsSavingHomeLocation(false);
+      },
+      { enableHighAccuracy: true, maximumAge: 60000, timeout: 15000 }
+    );
+  };
+
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -176,7 +233,8 @@ export function ResidentDashboard({
     setCompSubTab('registered');
   };
 
-  const submitBooking = (tileLabel: ServiceBooking['serviceTile'], defaultAmount: number) => {
+  const submitBooking = (tileLabel: ServiceBooking['serviceTile']) => {
+    const amount = getServiceRate(tileLabel).baseRate;
     const id = generateCode('PKP');
     const booking: ServiceBooking = {
       id,
@@ -191,7 +249,7 @@ export function ResidentDashboard({
       recurringSchedule: tileLabel === 'Apartment Bulk Pickup' ? bRecurring : undefined,
       status: 'Pending',
       paymentStatus: 'Unpaid',
-      amount: defaultAmount,
+      amount,
       createdAt: new Date().toLocaleString(),
     };
     onAddBooking(booking);
@@ -203,6 +261,19 @@ export function ResidentDashboard({
   const myComplaints = complaints.filter((c) => c.authorEmail === user.email);
   const myBookings = bookings.filter((b) => b.residentEmail === user.email);
   const partnersList = allUsers.filter((u) => u.role === 'partner');
+  const paymentPartner = partnersList.find((partner) => partner.serviceType === 'Paid');
+  const paymentPartnerName =
+    paymentPartner?.communityName || paymentPartner?.name || 'Demo Partner';
+  const paymentPartnerUpiId = paymentPartner?.partnerUpiId || DEMO_PARTNER_UPI_ID;
+  const checkoutBooking = myBookings.find((booking) => booking.id === payingBookingId);
+  const checkoutQrValue = checkoutBooking
+    ? createUpiPaymentUri(
+        paymentPartnerUpiId,
+        paymentPartnerName,
+        checkoutBooking.amount,
+        `Booking ${checkoutBooking.id}`
+      )
+    : null;
 
   const filteredNgos = partnersList.filter((p) => {
     const q = ngoSearch.toLowerCase();
@@ -220,9 +291,23 @@ export function ResidentDashboard({
     setPendingOtp(String(Math.floor(100000 + Math.random() * 900000)));
   };
 
-  const renderBookingForm = (tileLabel: ServiceBooking['serviceTile'], amount: number, isApartment = false) => (
+  const renderBookingForm = (tileLabel: ServiceBooking['serviceTile'], isApartment = false) => {
+    const rate = getServiceRate(tileLabel);
+    return (
     <div className="card" style={{ marginTop: '1rem' }}>
       <h4>Book: {tileLabel}</h4>
+      <div className="card" style={{ marginTop: '0.65rem', borderColor: 'var(--primary)' }}>
+        <strong>Base rate: ₹{rate.baseRate.toLocaleString('en-IN')} — {rate.unitLabel}</strong>
+        <p style={{ fontSize: '0.85rem', marginTop: '0.35rem' }}>
+          <strong>Included:</strong> {rate.includedCapacity}
+        </p>
+        <p style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
+          <strong>Overage:</strong> {rate.overageRule}
+        </p>
+        <p style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
+          <strong>Accepted:</strong> {rate.acceptedItems}
+        </p>
+      </div>
       <div
         style={{
           marginTop: '0.65rem',
@@ -265,7 +350,7 @@ export function ResidentDashboard({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          submitBooking(tileLabel, amount);
+          submitBooking(tileLabel);
         }}
         style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.85rem' }}
       >
@@ -315,11 +400,12 @@ export function ResidentDashboard({
           </div>
         </div>
         <button type="submit" className="btn btn-primary">
-          Submit Booking Request (Est. ₹{amount})
+          Submit Booking Request (₹{rate.baseRate.toLocaleString('en-IN')})
         </button>
       </form>
     </div>
-  );
+    );
+  };
 
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.25rem' }}>
@@ -377,7 +463,33 @@ export function ResidentDashboard({
             driverAccuracy={assignedDriver?.gpsAccuracy}
             driverUpdatedAt={assignedDriver?.gpsUpdatedAt}
             vehicleNumber={assignedDriver?.vehicleNumber}
+            driverIsStationary={assignedDriver?.id === DEMO_DRIVER_ID}
+            residentHomeLat={user.residentLat}
+            residentHomeLng={user.residentLng}
+            allowMyGps={false}
           />
+          <div className="card">
+            <h4>Saved Home Location</h4>
+            <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
+              {typeof user.residentLat === 'number' && typeof user.residentLng === 'number'
+                ? `Saved coordinates: ${user.residentLat.toFixed(5)}, ${user.residentLng.toFixed(5)}${user.residentLocationUpdatedAt ? ` • Updated ${user.residentLocationUpdatedAt}` : ''}`
+                : 'Save your current GPS location to show your home marker on the map and use it in future service requests.'}
+            </p>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ marginTop: '0.5rem' }}
+              onClick={saveResidentHomeLocation}
+              disabled={isSavingHomeLocation}
+            >
+              {isSavingHomeLocation ? 'Saving Location...' : 'Save Home Location from GPS'}
+            </button>
+            {homeLocationStatus && (
+              <p role="status" style={{ fontSize: '0.85rem', marginTop: '0.5rem' }}>
+                {homeLocationStatus}
+              </p>
+            )}
+          </div>
         </div>
       ) : tab === 'segregation' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -590,6 +702,9 @@ export function ResidentDashboard({
               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 Furniture, mattresses, and large appliances.
               </p>
+              <p style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
+                <strong>₹{SERVICE_RATES.bulkyPickup.baseRate.toLocaleString('en-IN')}</strong> — {SERVICE_RATES.bulkyPickup.unitLabel}
+              </p>
             </div>
             <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('ngos')}>
               <h4>2. NGOs Directory</h4>
@@ -602,11 +717,17 @@ export function ResidentDashboard({
               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 Paper, plastics, e-waste, and metal collection.
               </p>
+              <p style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
+                <strong>₹{SERVICE_RATES.recyclablePickup.baseRate.toLocaleString('en-IN')}</strong> — {SERVICE_RATES.recyclablePickup.unitLabel}
+              </p>
             </div>
             <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('apartment')}>
               <h4>4. Apartment Bulk Pickup</h4>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 Recurring schedules & day-wise waste plans for apartments.
+              </p>
+              <p style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
+                <strong>₹{SERVICE_RATES.apartmentBulk.baseRate.toLocaleString('en-IN')}</strong> — {SERVICE_RATES.apartmentBulk.unitLabel}
               </p>
             </div>
             <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('cleaning')}>
@@ -614,20 +735,26 @@ export function ResidentDashboard({
               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 Premises cleaning, hauling & waste system consultation.
               </p>
+              <p style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
+                <strong>₹{SERVICE_RATES.premisesCleaning.baseRate.toLocaleString('en-IN')}</strong> — {SERVICE_RATES.premisesCleaning.unitLabel}
+              </p>
             </div>
             <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('marketplace')}>
               <h4>6. Eco Supplies & Bins</h4>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 Color-coded bins, compost kits & eco add-ons.
               </p>
+              <p style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
+                <strong>₹{SERVICE_RATES.ecoSupplies.baseRate.toLocaleString('en-IN')}</strong> — {SERVICE_RATES.ecoSupplies.unitLabel}
+              </p>
             </div>
           </div>
 
-          {activeTile === 'bulky' && renderBookingForm('Bulky Waste Pickup', 450)}
-          {activeTile === 'recyclable' && renderBookingForm('Recyclable Pickup', 150)}
-          {activeTile === 'apartment' && renderBookingForm('Apartment Bulk Pickup', 900, true)}
-          {activeTile === 'cleaning' && renderBookingForm('Cleaning & Waste System Services', 1200)}
-          {activeTile === 'marketplace' && renderBookingForm('Eco Supplies & Bins', 350)}
+          {activeTile === 'bulky' && renderBookingForm('Bulky Waste Pickup')}
+          {activeTile === 'recyclable' && renderBookingForm('Recyclable Pickup')}
+          {activeTile === 'apartment' && renderBookingForm('Apartment Bulk Pickup', true)}
+          {activeTile === 'cleaning' && renderBookingForm('Cleaning & Waste System Services')}
+          {activeTile === 'marketplace' && renderBookingForm('Eco Supplies & Bins')}
 
           {activeTile === 'ngos' && (
             <div className="card" style={{ marginTop: '1rem' }}>
@@ -670,6 +797,28 @@ export function ResidentDashboard({
                           <p style={{ marginTop: '0.25rem' }}>
                             <strong>Service Notice:</strong> This NGO offers a <strong>{ngo.serviceType || 'Free'}</strong> service.
                           </p>
+                          {ngo.serviceType === 'Paid' && (
+                            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginTop: '0.75rem' }}>
+                              <QRCodeSVG
+                                value={createUpiPaymentUri(
+                                  ngo.partnerUpiId || DEMO_PARTNER_UPI_ID,
+                                  ngo.communityName || ngo.name
+                                )}
+                                size={120}
+                                level="M"
+                                title={`${ngo.name} payment QR`}
+                              />
+                              <div>
+                                <strong>Partner Payment QR</strong>
+                                <p>UPI ID: {ngo.partnerUpiId || DEMO_PARTNER_UPI_ID}</p>
+                                <p style={{ color: 'var(--text-muted)' }}>
+                                  {ngo.partnerUpiId === DEMO_PARTNER_UPI_ID
+                                    ? 'Demo QR only — it cannot transfer real money.'
+                                    : 'Scan with a UPI app and verify the payee before paying.'}
+                                </p>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -727,8 +876,25 @@ export function ResidentDashboard({
               <div className="card" style={{ marginTop: '0.85rem', borderColor: 'var(--primary)' }}>
                 <strong>Payment Checkout for {payingBookingId}</strong>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0.35rem 0 0.65rem' }}>
-                  Confirm UPI / Card / NetBanking payment for your pickup request.
+                  Scan the partner QR for ₹{checkoutBooking?.amount.toLocaleString('en-IN')} to {paymentPartnerName}.
                 </p>
+                {checkoutQrValue && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+                    <QRCodeSVG
+                      value={checkoutQrValue}
+                      size={160}
+                      level="M"
+                      title={`Payment QR for ${paymentPartnerName}`}
+                    />
+                    <div>
+                      <strong>{paymentPartnerName}</strong>
+                      <p>UPI ID: {paymentPartnerUpiId}</p>
+                      <p style={{ color: 'var(--alert)', fontWeight: 600 }}>
+                        Demo checkout only. Scanning this placeholder QR will not transfer money.
+                      </p>
+                    </div>
+                  </div>
+                )}
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <button
                     type="button"
@@ -738,7 +904,7 @@ export function ResidentDashboard({
                       setPayingBookingId(null);
                     }}
                   >
-                    <CheckCircle size={15} /> Confirm Payment
+                    <CheckCircle size={15} /> Mark Demo Payment as Paid
                   </button>
                   <button type="button" className="btn btn-outline" onClick={() => setPayingBookingId(null)}>
                     Close
@@ -840,7 +1006,7 @@ export function ResidentDashboard({
         </div>
       )}
 
-      <WasteChatbot onNavigateTab={(t) => switchTab(t)} />
+      <WasteChatbot onNavigateTab={(t) => switchTab(t === 'help' ? 'segregation' : t)} />
     </div>
   );
 }

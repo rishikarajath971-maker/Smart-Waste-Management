@@ -36,14 +36,18 @@ interface BengaluruMapProps {
   zoom?: number;
   markers?: MapMarkerPoint[];
   driverGpsActive?: boolean;
+  driverIsStationary?: boolean;
   driverName?: string;
   driverEmail?: string;
   driverLat?: number;
   driverLng?: number;
   driverAccuracy?: number;
+  residentHomeLat?: number;
+  residentHomeLng?: number;
   driverUpdatedAt?: string;
   vehicleNumber?: string;
   address?: string;
+  allowMyGps?: boolean;
   heightClass?: string;
 }
 
@@ -87,13 +91,17 @@ export function BengaluruMap({
   center,
   zoom = 14,
   driverGpsActive = false,
+  driverIsStationary = false,
   driverName,
   driverLat,
   driverLng,
   driverAccuracy,
+  residentHomeLat,
+  residentHomeLng,
   driverUpdatedAt,
   vehicleNumber,
   address,
+  allowMyGps = true,
   heightClass = 'h-80',
 }: BengaluruMapProps) {
   const [selectedWard, setSelectedWard] = useState(wardNumber);
@@ -112,7 +120,7 @@ export function BengaluruMap({
   const [gpsError, setGpsError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!trackingMyGps) return;
+    if (!allowMyGps || !trackingMyGps) return;
     if (!('geolocation' in navigator)) {
       setGpsError('Geolocation is not supported by your browser.');
       setTrackingMyGps(false);
@@ -133,7 +141,7 @@ export function BengaluruMap({
     );
 
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [trackingMyGps]);
+  }, [allowMyGps, trackingMyGps]);
 
   const hasDriverCoords =
     driverGpsActive && typeof driverLat === 'number' && typeof driverLng === 'number';
@@ -141,16 +149,24 @@ export function BengaluruMap({
     ? [driverLat as number, driverLng as number]
     : null;
 
-  const activeMapCenter: [number, number] = driverPos || myCoords || fallbackCenter;
+  const visibleMyCoords = allowMyGps ? myCoords : null;
+  const residentHomePos: [number, number] | null =
+    typeof residentHomeLat === 'number' && typeof residentHomeLng === 'number'
+      ? [residentHomeLat, residentHomeLng]
+      : null;
+  const userTargetPos: [number, number] | null = visibleMyCoords || residentHomePos;
+  const activeMapCenter: [number, number] = driverPos || userTargetPos || fallbackCenter;
 
   const distanceKm =
-    driverPos && myCoords
-      ? Number(haversineKm(driverPos, myCoords).toFixed(2))
+    driverPos && userTargetPos
+      ? Number(haversineKm(driverPos, userTargetPos).toFixed(2))
       : null;
   const etaMinutes =
-    distanceKm !== null ? Math.max(1, Math.round((distanceKm / 20) * 60)) : null;
+    distanceKm !== null && !driverIsStationary
+      ? Math.max(1, Math.round((distanceKm / 20) * 60))
+      : null;
 
-  const isAnyGpsLive = Boolean(hasDriverCoords || trackingMyGps);
+  const isAnyGpsLive = Boolean(hasDriverCoords || (allowMyGps && trackingMyGps));
   const areaLabel = wardInfo ? `${wardInfo.name} (Ward ${selectedWard})` : `Ward ${selectedWard}`;
 
   return (
@@ -177,8 +193,10 @@ export function BengaluruMap({
                 }}
               >
                 {hasDriverCoords
-                  ? '● DRIVER LIVE GPS'
-                  : trackingMyGps
+                  ? driverIsStationary
+                    ? '● STATIONARY DEMO GPS'
+                    : '● DRIVER LIVE GPS'
+                  : allowMyGps && trackingMyGps
                     ? '● YOUR LIVE GPS'
                     : driverGpsActive
                       ? '● WAITING FOR GPS SIGNAL'
@@ -209,16 +227,22 @@ export function BengaluruMap({
             </div>
             <h3 className="text-lg font-bold mt-1">
               {hasDriverCoords
-                ? distanceKm !== null
-                  ? distanceKm <= 0.1
-                    ? 'Waste collection vehicle has arrived nearby!'
-                    : `Vehicle is ${distanceKm} km away from your GPS`
-                  : `Driver live at ${driverPos![0].toFixed(5)}, ${driverPos![1].toFixed(5)}`
-                : trackingMyGps && myCoords
+                ? driverIsStationary
+                  ? distanceKm !== null
+                    ? `Stationary demo truck is ${distanceKm} km from home`
+                    : `Stationary demo truck at ${driverPos![0].toFixed(5)}, ${driverPos![1].toFixed(5)}`
+                  : distanceKm !== null
+                    ? distanceKm <= 0.1
+                      ? 'Waste collection vehicle has arrived nearby!'
+                      : `Vehicle is ${distanceKm} km away from your GPS`
+                    : `Driver live at ${driverPos![0].toFixed(5)}, ${driverPos![1].toFixed(5)}`
+                : allowMyGps && trackingMyGps && myCoords
                   ? `Tracking your live GPS (${myCoords[0].toFixed(5)}, ${myCoords[1].toFixed(5)})`
                   : driverGpsActive
                     ? 'Driver GPS is enabled — waiting for coordinates'
-                    : 'No live GPS stream active — turn on Driver GPS or Your Live GPS'}
+                    : allowMyGps
+                      ? 'No live GPS stream active — turn on Driver GPS or Your Live GPS'
+                      : 'No driver GPS stream active — turn on Driver GPS'}
             </h3>
           </div>
 
@@ -234,12 +258,18 @@ export function BengaluruMap({
             }}
           >
             <div className="text-xl font-extrabold leading-none">
-              {etaMinutes !== null ? `${etaMinutes} min` : isAnyGpsLive ? 'LIVE' : 'OFF'}
+              {etaMinutes !== null
+                ? `${etaMinutes} min`
+                : hasDriverCoords && driverIsStationary
+                  ? 'STATIC'
+                  : isAnyGpsLive
+                    ? 'LIVE'
+                    : 'OFF'}
             </div>
             <div className="text-[11px] font-semibold text-slate-500 mt-1">
               {distanceKm !== null
                 ? `${distanceKm} km away`
-                : trackingMyGps
+                : allowMyGps && trackingMyGps
                   ? 'Device GPS'
                   : 'Offline'}
             </div>
@@ -247,7 +277,7 @@ export function BengaluruMap({
         </div>
       </div>
 
-      {gpsError && (
+      {allowMyGps && gpsError && (
         <div
           style={{
             backgroundColor: '#fef2f2',
@@ -280,9 +310,9 @@ export function BengaluruMap({
           />
           <FollowVehicle position={activeMapCenter} />
 
-          {driverPos && myCoords && (
+          {driverPos && userTargetPos && (
             <Polyline
-              positions={[driverPos, myCoords]}
+              positions={[driverPos, userTargetPos]}
               pathOptions={{
                 color: '#059669',
                 weight: 5,
@@ -292,10 +322,10 @@ export function BengaluruMap({
             />
           )}
 
-          {myCoords && (
+          {visibleMyCoords && (
             <>
               <Circle
-                center={myCoords}
+                center={visibleMyCoords}
                 radius={60}
                 pathOptions={{
                   color: '#059669',
@@ -303,18 +333,32 @@ export function BengaluruMap({
                   fillOpacity: 0.15,
                 }}
               />
-              <Marker position={myCoords} icon={homeIcon}>
+              <Marker position={visibleMyCoords} icon={homeIcon}>
                 <Popup>
                   <div className="text-xs">
                     <p className="font-bold">Your Live GPS Location</p>
                     <p className="text-slate-600">
-                      {myCoords[0].toFixed(5)}, {myCoords[1].toFixed(5)}
+                      {visibleMyCoords[0].toFixed(5)}, {visibleMyCoords[1].toFixed(5)}
                     </p>
                     {address && <p className="text-slate-500 mt-0.5">{address}</p>}
                   </div>
                 </Popup>
               </Marker>
             </>
+          )}
+
+          {residentHomePos && (
+            <Marker position={residentHomePos} icon={homeIcon}>
+              <Popup>
+                <div className="text-xs">
+                  <p className="font-bold">Resident Home</p>
+                  <p className="text-slate-600">
+                    {residentHomePos[0].toFixed(5)}, {residentHomePos[1].toFixed(5)}
+                  </p>
+                  {address && <p className="text-slate-500 mt-0.5">{address}</p>}
+                </div>
+              </Popup>
+            </Marker>
           )}
 
           {driverPos && (
@@ -352,62 +396,64 @@ export function BengaluruMap({
         </MapContainer>
 
         {/* Floating Live GPS Controls */}
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '12px',
-            left: '12px',
-            right: '12px',
-            zIndex: 400,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '0.5rem',
-            pointerEvents: 'none',
-          }}
-        >
+        {allowMyGps && (
           <div
             style={{
-              backgroundColor: 'rgba(15, 23, 42, 0.88)',
-              color: '#ffffff',
-              padding: '0.4rem 0.75rem',
-              borderRadius: '999px',
-              fontSize: '0.75rem',
-              display: 'inline-flex',
+              position: 'absolute',
+              bottom: '12px',
+              left: '12px',
+              right: '12px',
+              zIndex: 400,
+              display: 'flex',
+              justifyContent: 'space-between',
               alignItems: 'center',
-              gap: '0.4rem',
-              backdropFilter: 'blur(6px)',
+              gap: '0.5rem',
+              pointerEvents: 'none',
             }}
           >
-            <Navigation className="w-3.5 h-3.5 text-emerald-300" />
-            <span>
-              {myCoords
-                ? `My GPS: ${myCoords[0].toFixed(4)}, ${myCoords[1].toFixed(4)}`
-                : 'Enable My Live GPS to track your current coordinates'}
-            </span>
-          </div>
+            <div
+              style={{
+                backgroundColor: 'rgba(15, 23, 42, 0.88)',
+                color: '#ffffff',
+                padding: '0.4rem 0.75rem',
+                borderRadius: '999px',
+                fontSize: '0.75rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                backdropFilter: 'blur(6px)',
+              }}
+            >
+              <Navigation className="w-3.5 h-3.5 text-emerald-300" />
+              <span>
+                {myCoords
+                  ? `My GPS: ${myCoords[0].toFixed(4)}, ${myCoords[1].toFixed(4)}`
+                  : 'Enable My Live GPS to track your current coordinates'}
+              </span>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setTrackingMyGps((prev) => !prev)}
-            style={{
-              pointerEvents: 'auto',
-              backgroundColor: trackingMyGps ? '#dc2626' : '#ffffff',
-              color: trackingMyGps ? '#ffffff' : '#0f172a',
-              padding: '0.4rem 0.75rem',
-              borderRadius: '999px',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
-            }}
-          >
-            <LocateFixed className="w-3.5 h-3.5" />
-            {trackingMyGps ? 'Stop My GPS' : 'Use My Live GPS'}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setTrackingMyGps((prev) => !prev)}
+              style={{
+                pointerEvents: 'auto',
+                backgroundColor: trackingMyGps ? '#dc2626' : '#ffffff',
+                color: trackingMyGps ? '#ffffff' : '#0f172a',
+                padding: '0.4rem 0.75rem',
+                borderRadius: '999px',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
+              }}
+            >
+              <LocateFixed className="w-3.5 h-3.5" />
+              {trackingMyGps ? 'Stop My GPS' : 'Use My Live GPS'}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Bottom Driver & Vehicle Info Strip */}

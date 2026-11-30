@@ -9,6 +9,7 @@ import { WASTE_CATEGORIES, HOUSEHOLD_WASTE_ITEMS } from '../data/segregationData
 import { OtpModal } from '../components/OtpModal';
 import { BengaluruMap } from '../components/BengaluruMap';
 import { Navigation, Recycle, FileWarning, UserCog, ChevronDown, ChevronUp } from 'lucide-react';
+import { DEMO_DRIVER_ID } from '../data/seedData';
 
 interface DriverDashboardProps {
   user: UserAccount;
@@ -44,7 +45,7 @@ export function DriverDashboard({
   const [gpsError, setGpsError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user.gpsActive) return;
+    if (!user.gpsActive || user.id === DEMO_DRIVER_ID) return;
     if (!('geolocation' in navigator)) {
       setGpsError('Geolocation is not supported by your browser.');
       onToggleDriverGps(false);
@@ -63,9 +64,14 @@ export function DriverDashboard({
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
     );
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [user.gpsActive]);
+  }, [user.gpsActive, user.id]);
 
   const handleGpsButtonClick = () => {
+    if (user.id === DEMO_DRIVER_ID) {
+      setGpsError(null);
+      onToggleDriverGps(!user.gpsActive);
+      return;
+    }
     if (user.gpsActive) {
       setGpsError(null);
       onToggleDriverGps(false);
@@ -145,9 +151,13 @@ export function DriverDashboard({
       {page === 'gps' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div className="card">
-            <h3>Live Truck GPS Control (Ward {user.assignedWard || '151'})</h3>
+            <h3>
+              {user.id === DEMO_DRIVER_ID ? 'Demo Truck GPS Control' : 'Live Truck GPS Control'} (Ward {user.assignedWard || '151'})
+            </h3>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-              Turn live GPS tracking ON when starting collection in your ward to broadcast your real device coordinates to assigned residents.
+              {user.id === DEMO_DRIVER_ID
+                ? 'Turn demo GPS ON to show the truck at a fixed location to assigned residents.'
+                : 'Turn live GPS tracking ON when starting collection in your ward to broadcast your real device coordinates to assigned residents.'}
             </p>
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginTop: '1rem' }}>
               <button
@@ -156,10 +166,16 @@ export function DriverDashboard({
                 style={{ padding: '0.8rem 1.4rem', fontSize: '1rem' }}
                 onClick={handleGpsButtonClick}
               >
-                {user.gpsActive ? 'Turn Live GPS OFF' : 'Turn Live GPS ON'}
+                {user.gpsActive
+                  ? `Turn ${user.id === DEMO_DRIVER_ID ? 'Demo' : 'Live'} GPS OFF`
+                  : `Turn ${user.id === DEMO_DRIVER_ID ? 'Demo' : 'Live'} GPS ON`}
               </button>
               <span style={{ fontWeight: 700 }}>
-                Current Status: {user.gpsActive ? 'GPS ACTIVE (Live)' : 'GPS OFF'}
+                Current Status: {user.gpsActive
+                  ? user.id === DEMO_DRIVER_ID
+                    ? 'GPS ACTIVE (Stationary Demo)'
+                    : 'GPS ACTIVE (Live)'
+                  : 'GPS OFF'}
               </span>
             </div>
             {user.gpsActive && typeof user.gpsLat === 'number' && typeof user.gpsLng === 'number' && (
@@ -178,12 +194,14 @@ export function DriverDashboard({
           <BengaluruMap
             wardNumber={user.assignedWard || '151'}
             driverGpsActive={Boolean(user.gpsActive)}
+            driverIsStationary={user.id === DEMO_DRIVER_ID}
             driverName={user.name}
             driverLat={user.gpsLat}
             driverLng={user.gpsLng}
             driverAccuracy={user.gpsAccuracy}
             driverUpdatedAt={user.gpsUpdatedAt}
             vehicleNumber={user.vehicleNumber}
+            allowMyGps={user.id !== DEMO_DRIVER_ID}
             heightClass="h-72"
           />
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import type { NotificationItem, UserAccount } from '../types';
 import {
   Bell,
@@ -15,7 +15,9 @@ interface TopHeaderProps {
   currentUser?: UserAccount;
   notifications?: NotificationItem[];
   onMarkRead?: (id: string) => void;
-  onOpenAccount: () => void;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+  onOpenAccountModal: () => void;
   onLogout: () => void;
 }
 
@@ -24,25 +26,12 @@ export function TopHeader({
   currentUser,
   notifications = [],
   onMarkRead,
-  onOpenAccount,
+  theme,
+  onToggleTheme,
+  onOpenAccountModal,
   onLogout,
 }: TopHeaderProps) {
   const [showNotifs, setShowNotifs] = useState(false);
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    const saved = localStorage.getItem('blr_theme');
-    return saved === 'dark';
-  });
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (isDark) {
-      root.classList.add('dark');
-      localStorage.setItem('blr_theme', 'dark');
-    } else {
-      root.classList.remove('dark');
-      localStorage.setItem('blr_theme', 'light');
-    }
-  }, [isDark]);
 
   const activeUser = user || currentUser;
   if (!activeUser) return null;
@@ -78,12 +67,12 @@ export function TopHeader({
           {/* Light / Dark Mode Toggle */}
           <button
             type="button"
-            onClick={() => setIsDark((prev) => !prev)}
+            onClick={onToggleTheme}
             className="p-2 rounded-lg bg-emerald-800 hover:bg-emerald-700 dark:bg-slate-800 dark:hover:bg-slate-700 text-amber-200 transition"
-            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label="Toggle color theme"
           >
-            {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </button>
 
           {/* Notifications Bell */}
@@ -147,7 +136,7 @@ export function TopHeader({
           {/* Account Button */}
           <button
             type="button"
-            onClick={onOpenAccount}
+            onClick={onOpenAccountModal}
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-medium transition"
           >
             <User className="w-4 h-4" />

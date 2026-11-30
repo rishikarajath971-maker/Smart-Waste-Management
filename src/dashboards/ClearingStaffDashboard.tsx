@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type {
   Complaint,
-  ServiceBooking,
   ScoreTicket,
   UserAccount,
 } from '../types';

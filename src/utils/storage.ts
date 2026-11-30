@@ -13,6 +13,7 @@ import {
   INITIAL_NOTIFICATIONS,
   INITIAL_RULES,
 } from '../data/seedData';
+import { DEMO_PARTNER_UPI_ID } from './payments';
 
 const KEYS = {
   USERS: 'blr_waste_users',
@@ -26,6 +27,8 @@ const KEYS = {
   RULES: 'blr_waste_rules',
   THEME: 'blr_waste_theme',
   DEMO_CLEARED_FLAG: 'blr_demo_and_logins_cleared_v3',
+  DEMO_SEEDED_FLAG: 'blr_demo_data_seeded_v4',
+  DEMO_PROFILE_FIELDS_FLAG: 'blr_demo_profile_fields_v1',
 };
 
 const DEMO_COMPLAINT_IDS = new Set(['CMP-1001']);
@@ -77,6 +80,57 @@ function purgeDemoDataOnce(): void {
 }
 
 purgeDemoDataOnce();
+
+function seedDemoDataOnce(): void {
+  if (typeof localStorage === 'undefined') return;
+  if (localStorage.getItem(KEYS.DEMO_SEEDED_FLAG) === 'true') return;
+
+  const seedIfEmpty = <T,>(key: string, initialData: T[]) => {
+    const raw = localStorage.getItem(key);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      localStorage.setItem(key, JSON.stringify(initialData));
+    }
+  };
+
+  seedIfEmpty(KEYS.USERS, INITIAL_USERS);
+  seedIfEmpty(KEYS.COMPLAINTS, INITIAL_COMPLAINTS);
+  seedIfEmpty(KEYS.BOOKINGS, INITIAL_BOOKINGS);
+  seedIfEmpty(KEYS.NOTIFICATIONS, INITIAL_NOTIFICATIONS);
+
+  localStorage.setItem(KEYS.DEMO_SEEDED_FLAG, 'true');
+}
+
+seedDemoDataOnce();
+
+function addDemoProfileFieldsOnce(): void {
+  if (typeof localStorage === 'undefined') return;
+  if (localStorage.getItem(KEYS.DEMO_PROFILE_FIELDS_FLAG) === 'true') return;
+
+  const rawUsers = localStorage.getItem(KEYS.USERS);
+  if (rawUsers) {
+    const users = JSON.parse(rawUsers) as UserAccount[];
+    const updatedUsers = users.map((user) => {
+      if (user.id === 'u-res-1') {
+        return {
+          ...user,
+          residentLat: user.residentLat ?? 12.9352,
+          residentLng: user.residentLng ?? 77.621,
+          residentLocationUpdatedAt: user.residentLocationUpdatedAt ?? 'Demo location',
+        };
+      }
+      if (user.id === 'u-ngo-2' && user.serviceType === 'Paid') {
+        return { ...user, partnerUpiId: user.partnerUpiId ?? DEMO_PARTNER_UPI_ID };
+      }
+      return user;
+    });
+    localStorage.setItem(KEYS.USERS, JSON.stringify(updatedUsers));
+  }
+
+  localStorage.setItem(KEYS.DEMO_PROFILE_FIELDS_FLAG, 'true');
+}
+
+addDemoProfileFieldsOnce();
 
 function read<T>(key: string, fallback: T): T {
   const raw = localStorage.getItem(key);

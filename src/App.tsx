@@ -8,6 +8,7 @@ import type {
   PlatformRules,
 } from './types';
 import { db, gpsSync } from './utils/storage';
+import { DEMO_DRIVER_ID, DEMO_DRIVER_LOCATION } from './data/seedData';
 import { AuthScreen } from './AuthScreen';
 import { TopHeader } from './components/TopHeader';
 import { AccountModal } from './components/AccountModal';
@@ -176,6 +177,10 @@ export function App() {
     });
   };
 
+  const handleUpdateResidentLocation = (updated: UserAccount) => {
+    setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+  };
+
   const handleAddComplaint = (c: Complaint) => {
     setComplaints((prev) => [c, ...prev]);
   };
@@ -248,33 +253,43 @@ export function App() {
 
   const handleToggleDriverGps = (active: boolean) => {
     if (!activeUser) return;
+    const isDemoDriver = activeUser.id === DEMO_DRIVER_ID;
+    const demoGpsUpdatedAt = new Date().toLocaleTimeString();
     setUsers((prev) =>
       prev.map((u) =>
         u.id === activeUser.id
           ? {
               ...u,
               gpsActive: active,
-              ...(active
-                ? {}
-                : {
-                    gpsLat: undefined,
-                    gpsLng: undefined,
-                    gpsAccuracy: undefined,
-                    gpsUpdatedAt: undefined,
-                  }),
+              ...(active && isDemoDriver
+                ? {
+                    gpsLat: DEMO_DRIVER_LOCATION.lat,
+                    gpsLng: DEMO_DRIVER_LOCATION.lng,
+                    gpsAccuracy: 30,
+                    gpsUpdatedAt: demoGpsUpdatedAt,
+                  }
+                : active
+                  ? {}
+                  : {
+                      gpsLat: undefined,
+                      gpsLng: undefined,
+                      gpsAccuracy: undefined,
+                      gpsUpdatedAt: undefined,
+                    }),
             }
           : u
       )
     );
+    const gpsLocation = isDemoDriver && active ? DEMO_DRIVER_LOCATION : null;
     gpsSync.broadcast({
       driverId: activeUser.id,
       driverEmail: activeUser.email,
       wardNumber: activeUser.assignedWard,
       gpsActive: active,
-      lat: active ? activeUser.gpsLat : undefined,
-      lng: active ? activeUser.gpsLng : undefined,
-      accuracy: active ? activeUser.gpsAccuracy : undefined,
-      updatedAt: active ? activeUser.gpsUpdatedAt : undefined,
+      lat: active ? gpsLocation?.lat ?? activeUser.gpsLat : undefined,
+      lng: active ? gpsLocation?.lng ?? activeUser.gpsLng : undefined,
+      accuracy: active ? (gpsLocation ? 30 : activeUser.gpsAccuracy) : undefined,
+      updatedAt: active ? (isDemoDriver ? demoGpsUpdatedAt : activeUser.gpsUpdatedAt) : undefined,
     });
     if (active) {
       const impactedResidents = users.filter(
@@ -288,14 +303,14 @@ export function App() {
         addNotification({
           userEmail: r.email,
           type: 'gps_on',
-          message: `Driver ${activeUser.name} turned Live GPS ON for Ward ${activeUser.assignedWard || r.wardNumber || '198'}.`,
+          message: `Driver ${activeUser.name} turned ${isDemoDriver ? 'stationary demo GPS' : 'Live GPS'} ON for Ward ${activeUser.assignedWard || r.wardNumber || '198'}.`,
         });
       });
     }
   };
 
   const handleUpdateDriverLocation = (lat: number, lng: number, accuracy?: number) => {
-    if (!activeUser) return;
+    if (!activeUser || activeUser.id === DEMO_DRIVER_ID) return;
     const updatedAt = new Date().toLocaleTimeString();
     setUsers((prev) =>
       prev.map((u) =>
@@ -373,10 +388,8 @@ export function App() {
         theme={theme}
         notifications={notifications}
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-        onMarkAllRead={() =>
-          setNotifications((prev) =>
-            prev.map((n) => (n.userEmail === 'ALL' || n.userEmail === activeUser.email ? { ...n, read: true } : n))
-          )
+        onMarkRead={(id) =>
+          setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
         }
         onOpenAccountModal={() => setShowAccountModal(true)}
         onLogout={handleLogout}
@@ -397,6 +410,7 @@ export function App() {
           onCancelBooking={handleCancelBooking}
           onPayBooking={handlePayBooking}
           onUpdateProfile={handleUpdateProfile}
+          onUpdateResidentLocation={handleUpdateResidentLocation}
           onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
           onOpenAccountModal={() => setShowAccountModal(true)}
           onSetDefaultAccount={() => setDefaultUserId(activeUser.id)}

@@ -5,6 +5,9 @@ import type {
 } from '../types';
 import { OtpModal } from '../components/OtpModal';
 import { PackageCheck, Building2, UserCog } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { SERVICE_RATES } from '../data/serviceRates';
+import { createUpiPaymentUri, DEMO_PARTNER_UPI_ID } from '../utils/payments';
 
 interface PartnerDashboardProps {
   user: UserAccount;
@@ -35,6 +38,9 @@ export function PartnerDashboard({
   const [serviceAreas, setServiceAreas] = useState(user.serviceAreas || '');
   const [activities, setActivities] = useState(user.activities || '');
   const [serviceType, setServiceType] = useState<'Free' | 'Paid'>(user.serviceType || 'Free');
+  const [partnerUpiId, setPartnerUpiId] = useState(
+    user.partnerUpiId || DEMO_PARTNER_UPI_ID
+  );
   const [publicSaved, setPublicSaved] = useState(false);
 
   // Account profile edit
@@ -73,6 +79,9 @@ export function PartnerDashboard({
                 </p>
                 <p style={{ fontSize: '0.88rem', marginTop: '0.2rem' }}>
                   Materials: <strong>{b.materials}</strong>
+                </p>
+                <p style={{ fontSize: '0.88rem', marginTop: '0.2rem' }}>
+                  Service rate: <strong>₹{b.amount.toLocaleString('en-IN')}</strong> • Payment: {b.paymentStatus}
                 </p>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.65rem' }}>
@@ -128,6 +137,7 @@ export function PartnerDashboard({
               serviceAreas,
               activities,
               serviceType,
+              partnerUpiId,
             });
             setPublicSaved(true);
           }}
@@ -153,6 +163,44 @@ export function PartnerDashboard({
               <option value="Free">Free Service</option>
               <option value="Paid">Paid Service</option>
             </select>
+          </div>
+          <div>
+            <label>UPI ID for Partner Payments</label>
+            <input
+              value={partnerUpiId}
+              onChange={(e) => setPartnerUpiId(e.target.value.trim())}
+              placeholder="name@bank"
+              required={serviceType === 'Paid'}
+            />
+          </div>
+          {serviceType === 'Paid' && partnerUpiId && (
+            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+              <QRCodeSVG
+                value={createUpiPaymentUri(partnerUpiId, communityName || user.name)}
+                size={150}
+                level="M"
+                title={`${communityName || user.name} payment QR`}
+              />
+              <div>
+                <h4>Partner Payment QR</h4>
+                <p>UPI ID: {partnerUpiId}</p>
+                <p style={{ color: 'var(--alert)', fontWeight: 600 }}>
+                  {partnerUpiId === DEMO_PARTNER_UPI_ID
+                    ? 'Demo QR only — it cannot transfer real money.'
+                    : 'Verify the payee details in your UPI app before paying.'}
+                </p>
+              </div>
+            </div>
+          )}
+          <div className="card">
+            <h4>Service Rate Card</h4>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.5rem' }}>
+              {Object.values(SERVICE_RATES).map((rate) => (
+                <p key={rate.name} style={{ fontSize: '0.85rem' }}>
+                  <strong>{rate.name} — ₹{rate.baseRate.toLocaleString('en-IN')}</strong> ({rate.unitLabel})
+                </p>
+              ))}
+            </div>
           </div>
           <button type="submit" className="btn btn-primary">Save Public Profile</button>
           {publicSaved && <p style={{ fontSize: '0.85rem', fontWeight: 600 }}>Public directory listing updated!</p>}

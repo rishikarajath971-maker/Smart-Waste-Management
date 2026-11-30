@@ -3,7 +3,6 @@ import type {
   UserAccount,
   Complaint,
   ServiceBooking,
-  ScoreTicket,
   PlatformRules,
 } from '../types';
 import { BENGALURU_WARDS } from '../data/seedData';

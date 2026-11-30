@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type {
   UserAccount,
   Complaint,
-  ServiceBooking,
   ScoreTicket,
 } from '../types';
 import { VENDORS_AND_CONTRACTS } from '../data/seedData';

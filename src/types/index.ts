@@ -26,6 +26,9 @@ export interface UserAccount {
   gpsAccuracy?: number;
   gpsUpdatedAt?: string;
   vehicleNumber?: string;
+  residentLat?: number;
+  residentLng?: number;
+  residentLocationUpdatedAt?: string;
   approved: boolean;
   civicGrade?: number;
   gradeCount?: number;
@@ -34,6 +37,7 @@ export interface UserAccount {
   activities?: string;
   serviceType?: 'Free' | 'Paid';
   partnerCategory?: 'NGO' | 'Bulky Waste' | 'Recyclable' | 'Cleaning Services';
+  partnerUpiId?: string;
 }
 
 export interface NotificationItem {
