@@ -104,6 +104,8 @@ export function ResidentDashboard({
   const [editName, setEditName] = useState(user.name);
   const [editCallingName, setEditCallingName] = useState(user.callingName || '');
   const [editAddress, setEditAddress] = useState(user.address);
+  const [editDriverName, setEditDriverName] = useState(user.assignedDriverName || '');
+  const [editDriverEmail, setEditDriverEmail] = useState(user.assignedDriverEmail || '');
   const [pendingOtp, setPendingOtp] = useState<string | null>(null);
 
   useEffect(() => {
@@ -116,6 +118,8 @@ export function ResidentDashboard({
     setEditName(user.name);
     setEditCallingName(user.callingName || '');
     setEditAddress(user.address);
+    setEditDriverName(user.assignedDriverName || '');
+    setEditDriverEmail(user.assignedDriverEmail || '');
   }, [user]);
 
   const switchTab = (next: ResidentTab) => {
@@ -124,32 +128,20 @@ export function ResidentDashboard({
     setTimeout(() => setLoadingTab(false), 350);
   };
 
-  const assignedDriver =
-    allUsers.find(
-      (u) =>
-        u.role === 'driver' &&
-        Boolean(user.assignedDriverEmail) &&
-        u.email.toLowerCase() === (user.assignedDriverEmail || '').toLowerCase()
-    ) ||
-    allUsers.find(
-      (u) =>
-        u.role === 'driver' &&
-        Boolean(user.assignedDriverName) &&
-        u.name.toLowerCase() === (user.assignedDriverName || '').toLowerCase()
-    ) ||
-    allUsers.find(
-      (u) =>
-        u.role === 'driver' &&
-        Boolean(user.wardNumber) &&
-        u.assignedWard === user.wardNumber &&
-        u.gpsActive
-    ) ||
-    allUsers.find(
-      (u) =>
-        u.role === 'driver' &&
-        Boolean(user.wardNumber) &&
-        u.assignedWard === user.wardNumber
-    );
+  // Strictly match ONLY the resident's own linked driver (by email, or name if email is unset)
+  const assignedDriver = user.assignedDriverEmail
+    ? allUsers.find(
+        (u) =>
+          u.role === 'driver' &&
+          u.email.toLowerCase() === user.assignedDriverEmail!.toLowerCase()
+      )
+    : user.assignedDriverName
+      ? allUsers.find(
+          (u) =>
+            u.role === 'driver' &&
+            u.name.toLowerCase() === user.assignedDriverName!.toLowerCase()
+        )
+      : undefined;
   const gpsIsOn = Boolean(assignedDriver?.gpsActive);
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -359,18 +351,34 @@ export function ResidentDashboard({
           <ListSkeleton rows={2} />
         </div>
       ) : tab === 'home' ? (
-        <BengaluruMap
-          wardNumber={user.wardNumber}
-          address={user.address}
-          driverName={assignedDriver?.name || user.assignedDriverName}
-          driverEmail={assignedDriver?.email || user.assignedDriverEmail}
-          driverGpsActive={gpsIsOn}
-          driverLat={assignedDriver?.gpsLat}
-          driverLng={assignedDriver?.gpsLng}
-          driverAccuracy={assignedDriver?.gpsAccuracy}
-          driverUpdatedAt={assignedDriver?.gpsUpdatedAt}
-          vehicleNumber={assignedDriver?.vehicleNumber}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          {!assignedDriver && (
+            <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', borderLeft: '4px solid var(--accent)' }}>
+              <div style={{ fontSize: '0.86rem' }}>
+                {!user.assignedDriverEmail && !user.assignedDriverName ? (
+                  <>No driver linked yet. Enter your <strong>Assigned Driver Email / Name</strong> in Profile &amp; Settings to track only your driver.</>
+                ) : (
+                  <>Linked to <strong>{user.assignedDriverName || user.assignedDriverEmail}</strong> — waiting for your driver to sign up or turn Live GPS ON.</>
+                )}
+              </div>
+              <button type="button" className="btn btn-outline" style={{ fontSize: '0.78rem', padding: '0.35rem 0.7rem' }} onClick={() => switchTab('settings')}>
+                Link / Edit Driver
+              </button>
+            </div>
+          )}
+          <BengaluruMap
+            wardNumber={user.wardNumber}
+            address={user.address}
+            driverName={assignedDriver?.name || user.assignedDriverName}
+            driverEmail={assignedDriver?.email || user.assignedDriverEmail}
+            driverGpsActive={gpsIsOn}
+            driverLat={assignedDriver?.gpsLat}
+            driverLng={assignedDriver?.gpsLng}
+            driverAccuracy={assignedDriver?.gpsAccuracy}
+            driverUpdatedAt={assignedDriver?.gpsUpdatedAt}
+            vehicleNumber={assignedDriver?.vehicleNumber}
+          />
+        </div>
       ) : tab === 'segregation' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div className="card" style={{ borderLeft: '5px solid var(--alert)' }}>
@@ -782,7 +790,7 @@ export function ResidentDashboard({
           </div>
 
           <form onSubmit={startProfileSaveWithOtp} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <h4>Edit Saved Profile Details (Requires Email OTP)</h4>
+            <h4>Edit Saved Profile &amp; Assigned Driver (Requires Email OTP)</h4>
             <div>
               <label>Full Name</label>
               <input value={editName} onChange={(e) => setEditName(e.target.value)} required />
@@ -794,6 +802,16 @@ export function ResidentDashboard({
             <div>
               <label>Address</label>
               <input value={editAddress} onChange={(e) => setEditAddress(e.target.value)} required />
+            </div>
+            <div className="grid-2">
+              <div>
+                <label>Assigned Driver Name</label>
+                <input value={editDriverName} onChange={(e) => setEditDriverName(e.target.value)} placeholder="e.g., Driver Full Name" />
+              </div>
+              <div>
+                <label>Assigned Driver Email ID</label>
+                <input type="email" value={editDriverEmail} onChange={(e) => setEditDriverEmail(e.target.value)} placeholder="driver@example.com" />
+              </div>
             </div>
             <button type="submit" className="btn btn-primary">
               Send OTP & Save Profile Changes
@@ -811,6 +829,8 @@ export function ResidentDashboard({
                   name: editName,
                   callingName: editCallingName,
                   address: editAddress,
+                  assignedDriverName: editDriverName.trim() || undefined,
+                  assignedDriverEmail: editDriverEmail.trim().toLowerCase() || undefined,
                 });
                 setPendingOtp(null);
               }}

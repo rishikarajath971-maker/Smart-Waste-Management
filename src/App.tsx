@@ -281,7 +281,8 @@ export function App() {
         (u) =>
           u.role === 'resident' &&
           (u.assignedDriverEmail?.toLowerCase() === activeUser.email.toLowerCase() ||
-            (!u.assignedDriverEmail && u.wardNumber && u.wardNumber === activeUser.assignedWard))
+            (!u.assignedDriverEmail &&
+              u.assignedDriverName?.toLowerCase() === activeUser.name.toLowerCase()))
       );
       impactedResidents.forEach((r) => {
         addNotification({
