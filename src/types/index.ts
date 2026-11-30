@@ -23,6 +23,7 @@ export interface UserAccount {
   gpsActive?: boolean;
   gpsLat?: number;
   gpsLng?: number;
+  gpsAccuracy?: number;
   gpsUpdatedAt?: string;
   vehicleNumber?: string;
   approved: boolean;

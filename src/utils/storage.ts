@@ -140,6 +140,43 @@ export const db = {
   setTheme: (theme: 'light' | 'dark') => localStorage.setItem(KEYS.THEME, theme),
 };
 
+export interface LiveGpsBroadcast {
+  driverId: string;
+  driverEmail: string;
+  wardNumber?: string;
+  gpsActive: boolean;
+  lat?: number;
+  lng?: number;
+  accuracy?: number;
+  updatedAt?: string;
+}
+
+const GPS_CHANNEL_NAME = 'blr_live_gps_channel';
+
+export const gpsSync = {
+  broadcast: (payload: LiveGpsBroadcast) => {
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel(GPS_CHANNEL_NAME);
+        ch.postMessage(payload);
+        ch.close();
+      }
+    } catch {
+      // Ignore BroadcastChannel errors in unsupported environments
+    }
+  },
+  subscribe: (onUpdate: (payload: LiveGpsBroadcast) => void): (() => void) => {
+    if (typeof BroadcastChannel === 'undefined') return () => {};
+    const ch = new BroadcastChannel(GPS_CHANNEL_NAME);
+    ch.onmessage = (ev: MessageEvent<LiveGpsBroadcast>) => {
+      if (ev.data && ev.data.driverId) {
+        onUpdate(ev.data);
+      }
+    };
+    return () => ch.close();
+  },
+};
+
 export function generateCode(prefix: string): string {
   return `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
 }

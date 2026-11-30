@@ -7,7 +7,7 @@ import type {
   ScoreTicket,
   PlatformRules,
 } from './types';
-import { db } from './utils/storage';
+import { db, gpsSync } from './utils/storage';
 import { AuthScreen } from './AuthScreen';
 import { TopHeader } from './components/TopHeader';
 import { AccountModal } from './components/AccountModal';
@@ -41,6 +41,47 @@ export function App() {
     document.documentElement.setAttribute('data-theme', theme);
     db.setTheme(theme);
   }, [theme]);
+
+  // Real-time cross-tab sync so residents immediately receive driver GPS updates
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'blr_waste_users' && e.newValue) {
+        try {
+          setUsers(JSON.parse(e.newValue) as UserAccount[]);
+        } catch {
+          // Ignore malformed storage payload
+        }
+      }
+      if (e.key === 'blr_waste_notifications' && e.newValue) {
+        try {
+          setNotifications(JSON.parse(e.newValue) as NotificationItem[]);
+        } catch {
+          // Ignore malformed storage payload
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    const unsubscribeGps = gpsSync.subscribe((payload) => {
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === payload.driverId
+            ? {
+                ...u,
+                gpsActive: payload.gpsActive,
+                gpsLat: payload.lat,
+                gpsLng: payload.lng,
+                gpsAccuracy: payload.accuracy,
+                gpsUpdatedAt: payload.updatedAt,
+              }
+            : u
+        )
+      );
+    });
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      unsubscribeGps();
+    };
+  }, []);
 
   useEffect(() => {
     db.saveUsers(users);
@@ -213,35 +254,72 @@ export function App() {
           ? {
               ...u,
               gpsActive: active,
-              ...(active ? {} : { gpsLat: undefined, gpsLng: undefined, gpsUpdatedAt: undefined }),
+              ...(active
+                ? {}
+                : {
+                    gpsLat: undefined,
+                    gpsLng: undefined,
+                    gpsAccuracy: undefined,
+                    gpsUpdatedAt: undefined,
+                  }),
             }
           : u
       )
     );
+    gpsSync.broadcast({
+      driverId: activeUser.id,
+      driverEmail: activeUser.email,
+      wardNumber: activeUser.assignedWard,
+      gpsActive: active,
+      lat: active ? activeUser.gpsLat : undefined,
+      lng: active ? activeUser.gpsLng : undefined,
+      accuracy: active ? activeUser.gpsAccuracy : undefined,
+      updatedAt: active ? activeUser.gpsUpdatedAt : undefined,
+    });
     if (active) {
       const impactedResidents = users.filter(
-        (u) => u.role === 'resident' && u.assignedDriverEmail?.toLowerCase() === activeUser.email.toLowerCase()
+        (u) =>
+          u.role === 'resident' &&
+          (u.assignedDriverEmail?.toLowerCase() === activeUser.email.toLowerCase() ||
+            (!u.assignedDriverEmail && u.wardNumber && u.wardNumber === activeUser.assignedWard))
       );
       impactedResidents.forEach((r) => {
         addNotification({
           userEmail: r.email,
           type: 'gps_on',
-          message: `Driver ${activeUser.name} turned Live GPS ON for Ward ${activeUser.assignedWard || r.wardNumber || '151'}.`,
+          message: `Driver ${activeUser.name} turned Live GPS ON for Ward ${activeUser.assignedWard || r.wardNumber || '198'}.`,
         });
       });
     }
   };
 
-  const handleUpdateDriverLocation = (lat: number, lng: number) => {
+  const handleUpdateDriverLocation = (lat: number, lng: number, accuracy?: number) => {
     if (!activeUser) return;
     const updatedAt = new Date().toLocaleTimeString();
     setUsers((prev) =>
       prev.map((u) =>
         u.id === activeUser.id
-          ? { ...u, gpsActive: true, gpsLat: lat, gpsLng: lng, gpsUpdatedAt: updatedAt }
+          ? {
+              ...u,
+              gpsActive: true,
+              gpsLat: lat,
+              gpsLng: lng,
+              gpsAccuracy: accuracy,
+              gpsUpdatedAt: updatedAt,
+            }
           : u
       )
     );
+    gpsSync.broadcast({
+      driverId: activeUser.id,
+      driverEmail: activeUser.email,
+      wardNumber: activeUser.assignedWard,
+      gpsActive: true,
+      lat,
+      lng,
+      accuracy,
+      updatedAt,
+    });
   };
 
   const handleGradeResident = (residentEmail: string, score: number) => {

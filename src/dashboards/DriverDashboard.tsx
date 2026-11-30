@@ -16,7 +16,7 @@ interface DriverDashboardProps {
   rules: PlatformRules;
   theme: 'light' | 'dark';
   onToggleDriverGps: (active: boolean) => void;
-  onUpdateDriverLocation: (lat: number, lng: number) => void;
+  onUpdateDriverLocation: (lat: number, lng: number, accuracy?: number) => void;
   onGradeResident: (residentEmail: string, score: number) => void;
   onAddComplaint: (c: Complaint) => void;
   onUpdateProfile: (updated: UserAccount) => void;
@@ -46,21 +46,48 @@ export function DriverDashboard({
     if (!user.gpsActive) return;
     if (!('geolocation' in navigator)) {
       setGpsError('Geolocation is not supported by your browser.');
+      onToggleDriverGps(false);
       return;
     }
     setGpsError(null);
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
         setGpsError(null);
-        onUpdateDriverLocation(pos.coords.latitude, pos.coords.longitude);
+        onUpdateDriverLocation(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
       },
       (err) => {
-        setGpsError(err.message || 'Unable to access your GPS location.');
+        setGpsError(err.message || 'Location access denied. Please allow location permission in your browser.');
+        onToggleDriverGps(false);
       },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
     );
     return () => navigator.geolocation.clearWatch(watchId);
   }, [user.gpsActive]);
+
+  const handleGpsButtonClick = () => {
+    if (user.gpsActive) {
+      setGpsError(null);
+      onToggleDriverGps(false);
+      return;
+    }
+    if (!('geolocation' in navigator)) {
+      setGpsError('Geolocation is not supported by your browser.');
+      return;
+    }
+    setGpsError(null);
+    onToggleDriverGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGpsError(null);
+        onUpdateDriverLocation(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+      },
+      (err) => {
+        setGpsError(err.message || 'Location access denied. Please allow location permission in your browser.');
+        onToggleDriverGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  };
 
   const residents = allUsers.filter((u) => u.role === 'resident');
   const [selectedResidentEmail, setSelectedResidentEmail] = useState(residents[0]?.email || '');
@@ -126,7 +153,7 @@ export function DriverDashboard({
                 type="button"
                 className={`btn ${user.gpsActive ? 'btn-alert' : 'btn-primary'}`}
                 style={{ padding: '0.8rem 1.4rem', fontSize: '1rem' }}
-                onClick={() => onToggleDriverGps(!user.gpsActive)}
+                onClick={handleGpsButtonClick}
               >
                 {user.gpsActive ? 'Turn Live GPS OFF' : 'Turn Live GPS ON'}
               </button>
@@ -136,7 +163,8 @@ export function DriverDashboard({
             </div>
             {user.gpsActive && typeof user.gpsLat === 'number' && typeof user.gpsLng === 'number' && (
               <p style={{ fontSize: '0.85rem', marginTop: '0.65rem', color: 'var(--text-muted)' }}>
-                Live Coordinates: <strong>{user.gpsLat.toFixed(5)}, {user.gpsLng.toFixed(5)}</strong> (Updated: {user.gpsUpdatedAt})
+                Live Coordinates: <strong>{user.gpsLat.toFixed(5)}, {user.gpsLng.toFixed(5)}</strong>
+                {typeof user.gpsAccuracy === 'number' ? ` (±${Math.round(user.gpsAccuracy)} m)` : ''} (Updated: {user.gpsUpdatedAt})
               </p>
             )}
             {gpsError && (
@@ -152,6 +180,7 @@ export function DriverDashboard({
             driverName={user.name}
             driverLat={user.gpsLat}
             driverLng={user.gpsLng}
+            driverAccuracy={user.gpsAccuracy}
             driverUpdatedAt={user.gpsUpdatedAt}
             vehicleNumber={user.vehicleNumber}
             heightClass="h-72"

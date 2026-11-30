@@ -121,9 +121,32 @@ export function ResidentDashboard({
     setTimeout(() => setLoadingTab(false), 350);
   };
 
-  const assignedDriver = allUsers.find(
-    (u) => u.role === 'driver' && u.email.toLowerCase() === (user.assignedDriverEmail || '').toLowerCase()
-  );
+  const assignedDriver =
+    allUsers.find(
+      (u) =>
+        u.role === 'driver' &&
+        Boolean(user.assignedDriverEmail) &&
+        u.email.toLowerCase() === (user.assignedDriverEmail || '').toLowerCase()
+    ) ||
+    allUsers.find(
+      (u) =>
+        u.role === 'driver' &&
+        Boolean(user.assignedDriverName) &&
+        u.name.toLowerCase() === (user.assignedDriverName || '').toLowerCase()
+    ) ||
+    allUsers.find(
+      (u) =>
+        u.role === 'driver' &&
+        Boolean(user.wardNumber) &&
+        u.assignedWard === user.wardNumber &&
+        u.gpsActive
+    ) ||
+    allUsers.find(
+      (u) =>
+        u.role === 'driver' &&
+        Boolean(user.wardNumber) &&
+        u.assignedWard === user.wardNumber
+    );
   const gpsIsOn = Boolean(assignedDriver?.gpsActive);
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -341,6 +364,7 @@ export function ResidentDashboard({
           driverGpsActive={gpsIsOn}
           driverLat={assignedDriver?.gpsLat}
           driverLng={assignedDriver?.gpsLng}
+          driverAccuracy={assignedDriver?.gpsAccuracy}
           driverUpdatedAt={assignedDriver?.gpsUpdatedAt}
           vehicleNumber={assignedDriver?.vehicleNumber}
         />
