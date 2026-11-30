@@ -6,7 +6,6 @@ import {
   Popup,
   Polyline,
   Circle,
-  Rectangle,
   useMap,
 } from 'react-leaflet';
 import L from 'leaflet';
@@ -280,27 +279,6 @@ export function BengaluruMap({
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <FollowVehicle position={activeMapCenter} />
-
-          {wardInfo?.bounds && (
-            <Rectangle
-              bounds={wardInfo.bounds}
-              pathOptions={{
-                color: '#047857',
-                weight: 2.5,
-                fillColor: '#10b981',
-                fillOpacity: 0.1,
-                dashArray: '6, 4',
-              }}
-            >
-              <Popup>
-                <div className="text-xs">
-                  <p className="font-bold">Ward {selectedWard} — {wardInfo.name}</p>
-                  {wardInfo.zone && <p>Zone: {wardInfo.zone}</p>}
-                  {wardInfo.areaSqKm && <p>Area: {wardInfo.areaSqKm} sq. km</p>}
-                </div>
-              </Popup>
-            </Rectangle>
-          )}
 
           {driverPos && myCoords && (
             <Polyline
