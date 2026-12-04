@@ -51,6 +51,44 @@ interface BengaluruMapProps {
   heightClass?: string;
 }
 
+const BENGALURU_LOCALITIES: Record<string, { name: string; lat: number; lng: number }> = {
+  koramangala: { name: 'Koramangala', lat: 12.9352, lng: 77.6245 },
+  hsr: { name: 'HSR Layout', lat: 12.9121, lng: 77.6446 },
+  indiranagar: { name: 'Indiranagar', lat: 12.9784, lng: 77.6408 },
+  whitefield: { name: 'Whitefield', lat: 12.9698, lng: 77.7500 },
+  jayanagar: { name: 'Jayanagar', lat: 12.9308, lng: 77.5838 },
+  jpnagar: { name: 'JP Nagar', lat: 12.9063, lng: 77.5857 },
+  btm: { name: 'BTM Layout', lat: 12.9166, lng: 77.6101 },
+  electroniccity: { name: 'Electronic City', lat: 12.8452, lng: 77.6602 },
+  malleshwaram: { name: 'Malleshwaram', lat: 13.0035, lng: 77.5643 },
+  malleswaram: { name: 'Malleshwaram', lat: 13.0035, lng: 77.5643 },
+  rajajinagar: { name: 'Rajajinagar', lat: 12.9982, lng: 77.5530 },
+  hebbal: { name: 'Hebbal', lat: 13.0354, lng: 77.5988 },
+  yelahanka: { name: 'Yelahanka', lat: 13.1007, lng: 77.5963 },
+  marathahalli: { name: 'Marathahalli', lat: 12.9591, lng: 77.6974 },
+  bellandur: { name: 'Bellandur', lat: 12.9259, lng: 77.6762 },
+  banashankari: { name: 'Banashankari', lat: 12.9255, lng: 77.5468 },
+  basavanagudi: { name: 'Basavanagudi', lat: 12.9406, lng: 77.5738 },
+  vijayanagar: { name: 'Vijayanagar', lat: 12.9719, lng: 77.5327 },
+  kengeri: { name: 'Kengeri', lat: 12.9077, lng: 77.4854 },
+  rrnagar: { name: 'Rajarajeshwari Nagar', lat: 12.9141, lng: 77.5192 },
+  kanakapura: { name: 'Kanakapura Road / Raghuvanahalli', lat: 12.8835, lng: 77.5489 },
+  raghuvanahalli: { name: 'Raghuvanahalli', lat: 12.8835, lng: 77.5489 },
+  krpuram: { name: 'KR Puram', lat: 13.0012, lng: 77.6962 },
+  bannerghatta: { name: 'Bannerghatta Road', lat: 12.8875, lng: 77.5970 },
+  sarjapur: { name: 'Sarjapur Road', lat: 12.9102, lng: 77.6850 },
+};
+
+function resolveLocalityCoords(wardNumber?: string, address?: string): { name: string; lat: number; lng: number } | null {
+  const combined = `${wardNumber || ''} ${address || ''}`.toLowerCase().replace(/[^a-z0-9]/g, '');
+  for (const [key, loc] of Object.entries(BENGALURU_LOCALITIES)) {
+    if (combined.includes(key)) {
+      return loc;
+    }
+  }
+  return null;
+}
+
 const truckIcon = L.divIcon({
   className: 'zomato-truck-pin',
   html: '<span>🚛</span>',
@@ -110,9 +148,20 @@ export function BengaluruMap({
   }, [wardNumber]);
 
   const wardInfo = BENGALURU_WARDS[selectedWard];
+  const matchedLocality = useMemo(
+    () => resolveLocalityCoords(selectedWard, address),
+    [selectedWard, address]
+  );
+
   const fallbackCenter: [number, number] = useMemo(
-    () => center || (wardInfo ? [wardInfo.lat, wardInfo.lng] : [12.9716, 77.5946]),
-    [center, wardInfo]
+    () =>
+      center ||
+      (wardInfo
+        ? [wardInfo.lat, wardInfo.lng]
+        : matchedLocality
+          ? [matchedLocality.lat, matchedLocality.lng]
+          : [12.9716, 77.5946]),
+    [center, wardInfo, matchedLocality]
   );
 
   const [trackingMyGps, setTrackingMyGps] = useState(false);
@@ -167,7 +216,13 @@ export function BengaluruMap({
       : null;
 
   const isAnyGpsLive = Boolean(hasDriverCoords || (allowMyGps && trackingMyGps));
-  const areaLabel = wardInfo ? `${wardInfo.name} (Ward ${selectedWard})` : `Ward ${selectedWard}`;
+  const areaLabel = wardInfo
+    ? `${wardInfo.name} (Ward ${selectedWard})`
+    : matchedLocality
+      ? `${matchedLocality.name} (${selectedWard})`
+      : selectedWard
+        ? `Locality / Ward ${selectedWard}`
+        : 'Bengaluru';
 
   return (
     <div className="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-md">
@@ -181,10 +236,12 @@ export function BengaluruMap({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span
                 style={{
-                  backgroundColor: 'rgba(255,255,255,0.18)',
+                  backgroundColor: hasDriverCoords
+                    ? 'rgba(16, 185, 129, 0.35)'
+                    : 'rgba(255,255,255,0.18)',
                   padding: '0.2rem 0.6rem',
                   borderRadius: '999px',
                   fontSize: '0.7rem',
@@ -193,20 +250,20 @@ export function BengaluruMap({
                 }}
               >
                 {hasDriverCoords
-                  ? driverIsStationary
-                    ? '● STATIONARY DEMO GPS'
-                    : '● DRIVER LIVE GPS'
+                  ? '● DRIVER LIVE GPS'
                   : allowMyGps && trackingMyGps
                     ? '● YOUR LIVE GPS'
                     : driverGpsActive
-                      ? '● WAITING FOR GPS SIGNAL'
+                      ? '● ACQUIRING GPS SIGNAL...'
                       : 'GPS OFFLINE'}
               </span>
               <span className="text-xs text-emerald-200">{areaLabel}</span>
               <select
-                aria-label="Select BBMP Ward"
-                value={selectedWard}
-                onChange={(e) => setSelectedWard(e.target.value)}
+                aria-label="Select Locality or BBMP Ward"
+                value={wardInfo ? selectedWard : ''}
+                onChange={(e) => {
+                  if (e.target.value) setSelectedWard(e.target.value);
+                }}
                 style={{
                   backgroundColor: 'rgba(255,255,255,0.16)',
                   color: '#ffffff',
@@ -218,6 +275,11 @@ export function BengaluruMap({
                   width: 'auto',
                 }}
               >
+                {!wardInfo && (
+                  <option value="" style={{ color: '#0f172a' }}>
+                    {areaLabel}
+                  </option>
+                )}
                 {Object.entries(BENGALURU_WARDS).map(([num, info]) => (
                   <option key={num} value={num} style={{ color: '#0f172a' }}>
                     Ward {num} — {info.name}
@@ -227,22 +289,18 @@ export function BengaluruMap({
             </div>
             <h3 className="text-lg font-bold mt-1">
               {hasDriverCoords
-                ? driverIsStationary
-                  ? distanceKm !== null
-                    ? `Stationary demo truck is ${distanceKm} km from home`
-                    : `Stationary demo truck at ${driverPos![0].toFixed(5)}, ${driverPos![1].toFixed(5)}`
-                  : distanceKm !== null
-                    ? distanceKm <= 0.1
-                      ? 'Waste collection vehicle has arrived nearby!'
-                      : `Vehicle is ${distanceKm} km away from your GPS`
-                    : `Driver live at ${driverPos![0].toFixed(5)}, ${driverPos![1].toFixed(5)}`
+                ? distanceKm !== null
+                  ? distanceKm <= 0.1
+                    ? 'Waste collection vehicle has arrived nearby!'
+                    : `Vehicle is ${distanceKm} km away (${driverPos![0].toFixed(4)}, ${driverPos![1].toFixed(4)})`
+                  : `Vehicle live at ${driverPos![0].toFixed(5)}, ${driverPos![1].toFixed(5)}`
                 : allowMyGps && trackingMyGps && myCoords
                   ? `Tracking your live GPS (${myCoords[0].toFixed(5)}, ${myCoords[1].toFixed(5)})`
                   : driverGpsActive
-                    ? 'Driver GPS is enabled — waiting for coordinates'
+                    ? 'Driver GPS is ON — acquiring live device coordinates...'
                     : allowMyGps
                       ? 'No live GPS stream active — turn on Driver GPS or Your Live GPS'
-                      : 'No driver GPS stream active — turn on Driver GPS'}
+                      : 'No driver GPS stream active — waiting for driver to turn GPS ON'}
             </h3>
           </div>
 
@@ -260,17 +318,15 @@ export function BengaluruMap({
             <div className="text-xl font-extrabold leading-none">
               {etaMinutes !== null
                 ? `${etaMinutes} min`
-                : hasDriverCoords && driverIsStationary
-                  ? 'STATIC'
-                  : isAnyGpsLive
-                    ? 'LIVE'
-                    : 'OFF'}
+                : isAnyGpsLive
+                  ? 'LIVE'
+                  : 'OFF'}
             </div>
             <div className="text-[11px] font-semibold text-slate-500 mt-1">
               {distanceKm !== null
                 ? `${distanceKm} km away`
-                : allowMyGps && trackingMyGps
-                  ? 'Device GPS'
+                : isAnyGpsLive
+                  ? 'Live GPS'
                   : 'Offline'}
             </div>
           </div>

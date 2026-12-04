@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type {
   Complaint,
   ScoreTicket,
@@ -6,7 +6,6 @@ import type {
 } from '../types';
 import { generateCode } from '../utils/storage';
 import { OtpModal } from '../components/OtpModal';
-import { ClipboardCheck, Award, UserCog } from 'lucide-react';
 
 interface ClearingStaffDashboardProps {
   user: UserAccount;
@@ -20,6 +19,9 @@ interface ClearingStaffDashboardProps {
   onOpenAccountModal: () => void;
 }
 
+type ClearingStaffPage = 'assigned' | 'completed' | 'settings';
+const CLEARING_STAFF_PAGE_ORDER: ClearingStaffPage[] = ['assigned', 'completed', 'settings'];
+
 export function ClearingStaffDashboard({
   user,
   complaints,
@@ -31,7 +33,7 @@ export function ClearingStaffDashboard({
   onToggleTheme,
   onOpenAccountModal,
 }: ClearingStaffDashboardProps) {
-  const [page, setPage] = useState<'assigned' | 'completed' | 'settings'>('assigned');
+  const [page, setPage] = useState<ClearingStaffPage>('assigned');
   const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [ticketReason, setTicketReason] = useState('');
   const [ticketSent, setTicketSent] = useState(false);
@@ -39,6 +41,18 @@ export function ClearingStaffDashboard({
   const [editName, setEditName] = useState(user.name);
   const [editAddress, setEditAddress] = useState(user.address);
   const [pendingOtp, setPendingOtp] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleDrawerNav = (e: Event) => {
+      const custom = e as CustomEvent<{ index: number }>;
+      const targetPage = CLEARING_STAFF_PAGE_ORDER[custom.detail?.index ?? 0];
+      if (targetPage) {
+        setPage(targetPage);
+      }
+    };
+    window.addEventListener('civic-nav-select', handleDrawerNav);
+    return () => window.removeEventListener('civic-nav-select', handleDrawerNav);
+  }, []);
 
   const assignedList = complaints.filter(
     (c) => (c.assignedToEmail === user.email || c.status === 'Open') && c.status !== 'Resolved'
@@ -67,18 +81,6 @@ export function ClearingStaffDashboard({
 
   return (
     <div style={{ maxWidth: '1050px', margin: '0 auto', padding: '1.25rem' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.25rem' }}>
-        <button className={`btn ${page === 'assigned' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('assigned')}>
-          <ClipboardCheck size={16} /> 1. Assigned Complaints ({assignedList.length})
-        </button>
-        <button className={`btn ${page === 'completed' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('completed')}>
-          <Award size={16} /> 2. Completed & Performance
-        </button>
-        <button className={`btn ${page === 'settings' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('settings')}>
-          <UserCog size={16} /> 3. Settings & Profile
-        </button>
-      </div>
-
       {page === 'assigned' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
           <h3>Assigned & Incoming Complaints</h3>

@@ -8,8 +8,7 @@ import { generateCode } from '../utils/storage';
 import { WASTE_CATEGORIES, HOUSEHOLD_WASTE_ITEMS } from '../data/segregationData';
 import { OtpModal } from '../components/OtpModal';
 import { BengaluruMap } from '../components/BengaluruMap';
-import { Navigation, Recycle, FileWarning, UserCog, ChevronDown, ChevronUp } from 'lucide-react';
-import { DEMO_DRIVER_ID } from '../data/seedData';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 
 interface DriverDashboardProps {
   user: UserAccount;
@@ -26,6 +25,9 @@ interface DriverDashboardProps {
   onOpenAccountModal: () => void;
 }
 
+type DriverPage = 'gps' | 'segregation' | 'complaints' | 'settings';
+const DRIVER_PAGE_ORDER: DriverPage[] = ['gps', 'segregation', 'complaints', 'settings'];
+
 export function DriverDashboard({
   user,
   allUsers,
@@ -40,12 +42,24 @@ export function DriverDashboard({
   onToggleTheme,
   onOpenAccountModal,
 }: DriverDashboardProps) {
-  // Strictly 4 pages for Drivers (Other Services excluded)
-  const [page, setPage] = useState<'gps' | 'segregation' | 'complaints' | 'settings'>('gps');
+  const [page, setPage] = useState<DriverPage>('gps');
   const [gpsError, setGpsError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user.gpsActive || user.id === DEMO_DRIVER_ID) return;
+    const handleDrawerNav = (e: Event) => {
+      const custom = e as CustomEvent<{ index: number }>;
+      const targetPage = DRIVER_PAGE_ORDER[custom.detail?.index ?? 0];
+      if (targetPage) {
+        setPage(targetPage);
+      }
+    };
+    window.addEventListener('civic-nav-select', handleDrawerNav);
+    return () => window.removeEventListener('civic-nav-select', handleDrawerNav);
+  }, []);
+
+  // Continuous live GPS tracking for ANY driver when gpsActive is true
+  useEffect(() => {
+    if (!user.gpsActive) return;
     if (!('geolocation' in navigator)) {
       setGpsError('Geolocation is not supported by your browser.');
       onToggleDriverGps(false);
@@ -64,14 +78,9 @@ export function DriverDashboard({
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
     );
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [user.gpsActive, user.id]);
+  }, [user.gpsActive]);
 
   const handleGpsButtonClick = () => {
-    if (user.id === DEMO_DRIVER_ID) {
-      setGpsError(null);
-      onToggleDriverGps(!user.gpsActive);
-      return;
-    }
     if (user.gpsActive) {
       setGpsError(null);
       onToggleDriverGps(false);
@@ -108,6 +117,7 @@ export function DriverDashboard({
 
   // Profile edit
   const [editName, setEditName] = useState(user.name);
+  const [editWard, setEditWard] = useState(user.assignedWard || '151');
   const [editAddress, setEditAddress] = useState(user.address);
   const [pendingOtp, setPendingOtp] = useState<string | null>(null);
 
@@ -133,31 +143,14 @@ export function DriverDashboard({
 
   return (
     <div style={{ maxWidth: '1050px', margin: '0 auto', padding: '1.25rem' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.25rem' }}>
-        <button className={`btn ${page === 'gps' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('gps')}>
-          <Navigation size={16} /> 1. GPS Control & Resident Rating
-        </button>
-        <button className={`btn ${page === 'segregation' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('segregation')}>
-          <Recycle size={16} /> 2. Segregation Guidelines
-        </button>
-        <button className={`btn ${page === 'complaints' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('complaints')}>
-          <FileWarning size={16} /> 3. Driver Complaints
-        </button>
-        <button className={`btn ${page === 'settings' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('settings')}>
-          <UserCog size={16} /> 4. Settings & Profile
-        </button>
-      </div>
-
       {page === 'gps' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div className="card">
             <h3>
-              {user.id === DEMO_DRIVER_ID ? 'Demo Truck GPS Control' : 'Live Truck GPS Control'} (Ward {user.assignedWard || '151'})
+              Live Truck GPS Control ({user.assignedWard || user.address || 'Ward 151'})
             </h3>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-              {user.id === DEMO_DRIVER_ID
-                ? 'Turn demo GPS ON to show the truck at a fixed location to assigned residents.'
-                : 'Turn live GPS tracking ON when starting collection in your ward to broadcast your real device coordinates to assigned residents.'}
+              Turn live GPS tracking ON when starting waste collection in your locality so residents can see the vehicle&apos;s real-time location on the map. Turn it OFF when your shift ends.
             </p>
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginTop: '1rem' }}>
               <button
@@ -166,21 +159,15 @@ export function DriverDashboard({
                 style={{ padding: '0.8rem 1.4rem', fontSize: '1rem' }}
                 onClick={handleGpsButtonClick}
               >
-                {user.gpsActive
-                  ? `Turn ${user.id === DEMO_DRIVER_ID ? 'Demo' : 'Live'} GPS OFF`
-                  : `Turn ${user.id === DEMO_DRIVER_ID ? 'Demo' : 'Live'} GPS ON`}
+                {user.gpsActive ? 'Turn Live GPS OFF' : 'Turn Live GPS ON'}
               </button>
               <span style={{ fontWeight: 700 }}>
-                Current Status: {user.gpsActive
-                  ? user.id === DEMO_DRIVER_ID
-                    ? 'GPS ACTIVE (Stationary Demo)'
-                    : 'GPS ACTIVE (Live)'
-                  : 'GPS OFF'}
+                Current Status: {user.gpsActive ? 'GPS ACTIVE (Broadcasting Live)' : 'GPS OFF'}
               </span>
             </div>
             {user.gpsActive && typeof user.gpsLat === 'number' && typeof user.gpsLng === 'number' && (
               <p style={{ fontSize: '0.85rem', marginTop: '0.65rem', color: 'var(--text-muted)' }}>
-                Live Coordinates: <strong>{user.gpsLat.toFixed(5)}, {user.gpsLng.toFixed(5)}</strong>
+                Live Vehicle Coordinates: <strong>{user.gpsLat.toFixed(5)}, {user.gpsLng.toFixed(5)}</strong>
                 {typeof user.gpsAccuracy === 'number' ? ` (±${Math.round(user.gpsAccuracy)} m)` : ''} (Updated: {user.gpsUpdatedAt})
               </p>
             )}
@@ -193,15 +180,16 @@ export function DriverDashboard({
 
           <BengaluruMap
             wardNumber={user.assignedWard || '151'}
+            address={user.address}
             driverGpsActive={Boolean(user.gpsActive)}
-            driverIsStationary={user.id === DEMO_DRIVER_ID}
+            driverIsStationary={false}
             driverName={user.name}
             driverLat={user.gpsLat}
             driverLng={user.gpsLng}
             driverAccuracy={user.gpsAccuracy}
             driverUpdatedAt={user.gpsUpdatedAt}
             vehicleNumber={user.vehicleNumber}
-            allowMyGps={user.id !== DEMO_DRIVER_ID}
+            allowMyGps={false}
             heightClass="h-72"
           />
 
@@ -324,7 +312,7 @@ export function DriverDashboard({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div className="card" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-outline" onClick={onToggleTheme}>
-              Theme: {theme === 'light' ? 'Light' : 'Dark Green'}
+              Theme: {theme === 'light' ? 'Light' : 'Dark'}
             </button>
             <button type="button" className="btn btn-outline" onClick={onOpenAccountModal}>
               Device Account Switcher
@@ -338,10 +326,14 @@ export function DriverDashboard({
             className="card"
             style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
           >
-            <h4>Edit Driver Profile (OTP Verification Required)</h4>
+            <h4>Edit Driver Profile &amp; Assigned Locality / Ward (OTP Required)</h4>
             <div>
               <label>Driver Name</label>
               <input value={editName} onChange={(e) => setEditName(e.target.value)} required />
+            </div>
+            <div>
+              <label>Assigned Ward Number or Locality Name</label>
+              <input value={editWard} onChange={(e) => setEditWard(e.target.value)} placeholder="e.g., 151 or Koramangala" required />
             </div>
             <div>
               <label>Depot / Residential Address</label>
@@ -355,7 +347,7 @@ export function DriverDashboard({
               email={user.email}
               otpCode={pendingOtp}
               onVerified={() => {
-                onUpdateProfile({ ...user, name: editName, address: editAddress });
+                onUpdateProfile({ ...user, name: editName, assignedWard: editWard.trim(), address: editAddress });
                 setPendingOtp(null);
               }}
               onClose={() => setPendingOtp(null)}

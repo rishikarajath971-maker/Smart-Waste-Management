@@ -11,16 +11,10 @@ import { BengaluruMap } from '../components/BengaluruMap';
 import { WasteChatbot } from '../components/WasteChatbot';
 import { SkeletonBox, ListSkeleton } from '../components/Skeleton';
 import { OtpModal } from '../components/OtpModal';
-import { DEMO_DRIVER_ID } from '../data/seedData';
 import { SERVICE_RATES, type ServiceRateSpec } from '../data/serviceRates';
 import { createUpiPaymentUri, DEMO_PARTNER_UPI_ID } from '../utils/payments';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  MapPin,
-  Recycle,
-  FileWarning,
-  Layers,
-  UserCog,
   ChevronDown,
   ChevronUp,
   CheckCircle,
@@ -49,6 +43,8 @@ interface ResidentDashboardProps {
 }
 
 type ResidentTab = 'home' | 'segregation' | 'complaints' | 'services' | 'settings';
+
+const TAB_ORDER: ResidentTab[] = ['home', 'segregation', 'complaints', 'services', 'settings'];
 
 const SERVICE_RATE_KEY_BY_TILE: Record<
   ServiceBooking['serviceTile'],
@@ -129,6 +125,25 @@ export function ResidentDashboard({
   const [editDriverEmail, setEditDriverEmail] = useState(user.assignedDriverEmail || '');
   const [pendingOtp, setPendingOtp] = useState<string | null>(null);
 
+  const switchTab = (next: ResidentTab) => {
+    setTab(next);
+    setLoadingTab(true);
+    setTimeout(() => setLoadingTab(false), 250);
+  };
+
+  // Connect directly to the top-left 3-dot drawer & top nav bar
+  useEffect(() => {
+    const handleDrawerNav = (e: Event) => {
+      const custom = e as CustomEvent<{ index: number; label: string }>;
+      const targetTab = TAB_ORDER[custom.detail?.index ?? 0];
+      if (targetTab) {
+        switchTab(targetTab);
+      }
+    };
+    window.addEventListener('civic-nav-select', handleDrawerNav);
+    return () => window.removeEventListener('civic-nav-select', handleDrawerNav);
+  }, []);
+
   useEffect(() => {
     setCName(user.name);
     setCPhone(user.phone);
@@ -142,12 +157,6 @@ export function ResidentDashboard({
     setEditDriverName(user.assignedDriverName || '');
     setEditDriverEmail(user.assignedDriverEmail || '');
   }, [user]);
-
-  const switchTab = (next: ResidentTab) => {
-    setTab(next);
-    setLoadingTab(true);
-    setTimeout(() => setLoadingTab(false), 350);
-  };
 
   // Strictly match ONLY the resident's own linked driver (by email, or name if email is unset)
   const assignedDriver = user.assignedDriverEmail
@@ -294,164 +303,182 @@ export function ResidentDashboard({
   const renderBookingForm = (tileLabel: ServiceBooking['serviceTile'], isApartment = false) => {
     const rate = getServiceRate(tileLabel);
     return (
-    <div className="card" style={{ marginTop: '1rem' }}>
-      <h4>Book: {tileLabel}</h4>
-      <div className="card" style={{ marginTop: '0.65rem', borderColor: 'var(--primary)' }}>
-        <strong>Base rate: ₹{rate.baseRate.toLocaleString('en-IN')} — {rate.unitLabel}</strong>
-        <p style={{ fontSize: '0.85rem', marginTop: '0.35rem' }}>
-          <strong>Included:</strong> {rate.includedCapacity}
-        </p>
-        <p style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
-          <strong>Overage:</strong> {rate.overageRule}
-        </p>
-        <p style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
-          <strong>Accepted:</strong> {rate.acceptedItems}
-        </p>
-      </div>
-      <div
-        style={{
-          marginTop: '0.65rem',
-          padding: '0.75rem',
-          borderRadius: '8px',
-          border: '1px solid var(--alert)',
-          backgroundColor: 'var(--bg-secondary)',
-          fontSize: '0.85rem',
-        }}
-      >
-        <strong>Prohibited Materials Notice:</strong> {rules.prohibitedMaterials}
-        <div style={{ marginTop: '0.4rem' }}>
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ padding: '0.25rem 0.6rem', fontSize: '0.78rem' }}
-            onClick={() => setShowProhibitedWarning((v) => !v)}
-          >
-            {showProhibitedWarning ? 'Hide Cancel Option' : 'My item is prohibited — Cancel booking'}
-          </button>
+      <div className="card" style={{ marginTop: '1rem' }}>
+        <h4>Book: {tileLabel}</h4>
+        <div className="card" style={{ marginTop: '0.65rem', borderColor: 'var(--primary)' }}>
+          <strong>Base rate: ₹{rate.baseRate.toLocaleString('en-IN')} — {rate.unitLabel}</strong>
+          <p style={{ fontSize: '0.85rem', marginTop: '0.35rem' }}>
+            <strong>Included:</strong> {rate.includedCapacity}
+          </p>
+          <p style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
+            <strong>Overage:</strong> {rate.overageRule}
+          </p>
+          <p style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
+            <strong>Accepted:</strong> {rate.acceptedItems}
+          </p>
         </div>
-        {showProhibitedWarning && (
-          <div style={{ marginTop: '0.5rem', color: 'var(--alert)', fontWeight: 600 }}>
-            Booking cancelled before submission because your items match prohibited materials.{' '}
+        <div
+          style={{
+            marginTop: '0.65rem',
+            padding: '0.75rem',
+            borderRadius: '8px',
+            border: '1px solid var(--alert)',
+            backgroundColor: 'var(--bg-secondary)',
+            fontSize: '0.85rem',
+          }}
+        >
+          <strong>Prohibited Materials Notice:</strong> {rules.prohibitedMaterials}
+          <div style={{ marginTop: '0.4rem' }}>
             <button
               type="button"
-              className="btn btn-alert"
-              style={{ padding: '0.2rem 0.55rem', fontSize: '0.76rem', marginLeft: '0.4rem' }}
-              onClick={() => {
-                setShowProhibitedWarning(false);
-                setActiveTile(null);
-              }}
+              className="btn btn-outline"
+              style={{ padding: '0.25rem 0.6rem', fontSize: '0.78rem' }}
+              onClick={() => setShowProhibitedWarning((v) => !v)}
             >
-              Confirm Cancel
+              {showProhibitedWarning ? 'Hide Cancel Option' : 'My item is prohibited — Cancel booking'}
             </button>
           </div>
-        )}
-      </div>
+          {showProhibitedWarning && (
+            <div style={{ marginTop: '0.5rem', color: 'var(--alert)', fontWeight: 600 }}>
+              Booking cancelled before submission because your items match prohibited materials.{' '}
+              <button
+                type="button"
+                className="btn btn-alert"
+                style={{ padding: '0.2rem 0.55rem', fontSize: '0.76rem', marginLeft: '0.4rem' }}
+                onClick={() => {
+                  setShowProhibitedWarning(false);
+                  setActiveTile(null);
+                }}
+              >
+                Confirm Cancel
+              </button>
+            </div>
+          )}
+        </div>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          submitBooking(tileLabel);
-        }}
-        style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.85rem' }}
-      >
-        <div className="grid-2">
-          <div>
-            <label>Resident Name (Editable)</label>
-            <input value={bName} onChange={(e) => setBName(e.target.value)} required />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submitBooking(tileLabel);
+          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.85rem' }}
+        >
+          <div className="grid-2">
+            <div>
+              <label>Resident Name (Editable)</label>
+              <input value={bName} onChange={(e) => setBName(e.target.value)} required />
+            </div>
+            <div>
+              <label>Phone Number (Editable)</label>
+              <input value={bPhone} onChange={(e) => setBPhone(e.target.value)} required />
+            </div>
+          </div>
+          <div className="grid-2">
+            <div>
+              <label>Email ID (Editable)</label>
+              <input type="email" defaultValue={user.email} required />
+            </div>
+            <div>
+              <label>Address (Editable)</label>
+              <input value={bAddress} onChange={(e) => setBAddress(e.target.value)} required />
+            </div>
           </div>
           <div>
-            <label>Phone Number (Editable)</label>
-            <input value={bPhone} onChange={(e) => setBPhone(e.target.value)} required />
+            <label>Materials Involved / Service Scope</label>
+            <input
+              value={bMaterials}
+              onChange={(e) => setBMaterials(e.target.value)}
+              placeholder="e.g., Old sofa, mattress, e-waste, cardboard..."
+              required
+            />
           </div>
-        </div>
-        <div className="grid-2">
-          <div>
-            <label>Email ID (Editable)</label>
-            <input type="email" defaultValue={user.email} required />
+          {isApartment && (
+            <div>
+              <label>Recurring Dates & Day-Wise Waste Schedule</label>
+              <input value={bRecurring} onChange={(e) => setBRecurring(e.target.value)} required />
+            </div>
+          )}
+          <div className="grid-2">
+            <div>
+              <label>Preferred Date & Time Slot 1</label>
+              <input value={bSlot1} onChange={(e) => setBSlot1(e.target.value)} required />
+            </div>
+            <div>
+              <label>Preferred Date & Time Slot 2</label>
+              <input value={bSlot2} onChange={(e) => setBSlot2(e.target.value)} required />
+            </div>
           </div>
-          <div>
-            <label>Address (Editable)</label>
-            <input value={bAddress} onChange={(e) => setBAddress(e.target.value)} required />
-          </div>
-        </div>
-        <div>
-          <label>Materials Involved / Service Scope</label>
-          <input
-            value={bMaterials}
-            onChange={(e) => setBMaterials(e.target.value)}
-            placeholder="e.g., Old sofa, mattress, e-waste, cardboard..."
-            required
-          />
-        </div>
-        {isApartment && (
-          <div>
-            <label>Recurring Dates & Day-Wise Waste Schedule</label>
-            <input value={bRecurring} onChange={(e) => setBRecurring(e.target.value)} required />
-          </div>
-        )}
-        <div className="grid-2">
-          <div>
-            <label>Preferred Date & Time Slot 1</label>
-            <input value={bSlot1} onChange={(e) => setBSlot1(e.target.value)} required />
-          </div>
-          <div>
-            <label>Preferred Date & Time Slot 2</label>
-            <input value={bSlot2} onChange={(e) => setBSlot2(e.target.value)} required />
-          </div>
-        </div>
-        <button type="submit" className="btn btn-primary">
-          Submit Booking Request (₹{rate.baseRate.toLocaleString('en-IN')})
-        </button>
-      </form>
-    </div>
+          <button type="submit" className="btn btn-primary">
+            Submit Booking Request (₹{rate.baseRate.toLocaleString('en-IN')})
+          </button>
+        </form>
+      </div>
     );
   };
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.25rem' }}>
-      {/* 4 Main Navigation Tabs + Top-Right Profile Settings */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.25rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <button className={`btn ${tab === 'home' ? 'btn-primary' : 'btn-outline'}`} onClick={() => switchTab('home')}>
-            <MapPin size={16} /> 1. Home & GPS Map
-          </button>
-          <button className={`btn ${tab === 'segregation' ? 'btn-primary' : 'btn-outline'}`} onClick={() => switchTab('segregation')}>
-            <Recycle size={16} /> 2. Waste & Help Hub
-          </button>
-          <button className={`btn ${tab === 'complaints' ? 'btn-primary' : 'btn-outline'}`} onClick={() => switchTab('complaints')}>
-            <FileWarning size={16} /> 3. Complaints
-          </button>
-          <button className={`btn ${tab === 'services' ? 'btn-primary' : 'btn-outline'}`} onClick={() => switchTab('services')}>
-            <Layers size={16} /> 4. Services & Marketplace
-          </button>
-        </div>
-
-        <button className={`btn ${tab === 'settings' ? 'btn-accent' : 'btn-outline'}`} onClick={() => switchTab('settings')}>
-          <UserCog size={16} /> Profile & Settings
-        </button>
-      </div>
-
+    <div className="resident-console max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" style={{ paddingTop: '1.25rem', paddingBottom: '2rem' }}>
       {loadingTab ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <SkeletonBox height="260px" />
           <ListSkeleton rows={2} />
         </div>
       ) : tab === 'home' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {/* 4-Card Live Civic Telemetry Strip */}
+          <div className="grid-4">
+            <div className="card" style={{ borderLeft: `4px solid ${gpsIsOn ? '#0f766e' : '#d97706'}` }}>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Fleet Telemetry</div>
+              <div className="text-lg font-extrabold mt-1" style={{ color: gpsIsOn ? 'var(--primary)' : 'var(--accent)' }}>
+                {gpsIsOn ? 'LIVE ON ROUTE' : 'STANDBY / OFF'}
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                {assignedDriver?.name || user.assignedDriverName || 'No driver linked'}
+              </div>
+            </div>
+
+            <div className="card" style={{ borderLeft: '4px solid #0f766e' }}>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Assigned Zone</div>
+              <div className="text-lg font-extrabold mt-1">
+                Ward {user.wardNumber || '151'}
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user.address || 'Bengaluru'}
+              </div>
+            </div>
+
+            <div className="card" style={{ borderLeft: '4px solid #d97706' }}>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Civic Segregation Score</div>
+              <div className="text-lg font-extrabold mt-1">
+                {(user.civicGrade ?? 4.5).toFixed(1)} <span className="text-xs font-semibold text-slate-500">/ 5.0</span>
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">Verified household rating</div>
+            </div>
+
+            <div className="card" style={{ borderLeft: '4px solid #2563eb' }}>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active Activity</div>
+              <div className="text-lg font-extrabold mt-1">
+                {myComplaints.filter((c) => c.status !== 'Resolved').length} Open • {myBookings.filter((b) => b.status !== 'Cancelled').length} Pickups
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">Complaints & service orders</div>
+            </div>
+          </div>
+
           {!assignedDriver && (
             <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', borderLeft: '4px solid var(--accent)' }}>
               <div style={{ fontSize: '0.86rem' }}>
                 {!user.assignedDriverEmail && !user.assignedDriverName ? (
-                  <>No driver linked yet. Enter your <strong>Assigned Driver Email / Name</strong> in Profile &amp; Settings to track only your driver.</>
+                  <>No driver linked yet. Enter your <strong>Assigned Driver Email / Name</strong> in Settings to track only your driver.</>
                 ) : (
                   <>Linked to <strong>{user.assignedDriverName || user.assignedDriverEmail}</strong> — waiting for your driver to sign up or turn Live GPS ON.</>
                 )}
               </div>
-              <button type="button" className="btn btn-outline" style={{ fontSize: '0.78rem', padding: '0.35rem 0.7rem' }} onClick={() => switchTab('settings')}>
+              <button type="button" className="btn btn-accent" style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem' }} onClick={() => switchTab('settings')}>
                 Link / Edit Driver
               </button>
             </div>
           )}
+
           <BengaluruMap
             wardNumber={user.wardNumber}
             address={user.address}
@@ -463,32 +490,35 @@ export function ResidentDashboard({
             driverAccuracy={assignedDriver?.gpsAccuracy}
             driverUpdatedAt={assignedDriver?.gpsUpdatedAt}
             vehicleNumber={assignedDriver?.vehicleNumber}
-            driverIsStationary={assignedDriver?.id === DEMO_DRIVER_ID}
+            driverIsStationary={false}
             residentHomeLat={user.residentLat}
             residentHomeLng={user.residentLng}
             allowMyGps={false}
+            heightClass="h-96"
           />
-          <div className="card">
-            <h4>Saved Home Location</h4>
-            <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
-              {typeof user.residentLat === 'number' && typeof user.residentLng === 'number'
-                ? `Saved coordinates: ${user.residentLat.toFixed(5)}, ${user.residentLng.toFixed(5)}${user.residentLocationUpdatedAt ? ` • Updated ${user.residentLocationUpdatedAt}` : ''}`
-                : 'Save your current GPS location to show your home marker on the map and use it in future service requests.'}
-            </p>
+
+          <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <h4 className="font-bold text-sm">Saved Home Coordinates</h4>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                {typeof user.residentLat === 'number' && typeof user.residentLng === 'number'
+                  ? `${user.residentLat.toFixed(5)}, ${user.residentLng.toFixed(5)}${user.residentLocationUpdatedAt ? ` • Updated ${user.residentLocationUpdatedAt}` : ''}`
+                  : 'Pin your exact home GPS coordinates for live ETA distance calculation.'}
+              </p>
+              {homeLocationStatus && (
+                <p role="status" style={{ fontSize: '0.82rem', marginTop: '0.35rem', color: 'var(--primary)', fontWeight: 600 }}>
+                  {homeLocationStatus}
+                </p>
+              )}
+            </div>
             <button
               type="button"
               className="btn btn-outline"
-              style={{ marginTop: '0.5rem' }}
               onClick={saveResidentHomeLocation}
               disabled={isSavingHomeLocation}
             >
-              {isSavingHomeLocation ? 'Saving Location...' : 'Save Home Location from GPS'}
+              {isSavingHomeLocation ? 'Saving Location...' : 'Update Home GPS Pin'}
             </button>
-            {homeLocationStatus && (
-              <p role="status" style={{ fontSize: '0.85rem', marginTop: '0.5rem' }}>
-                {homeLocationStatus}
-              </p>
-            )}
           </div>
         </div>
       ) : tab === 'segregation' ? (
@@ -568,7 +598,7 @@ export function ResidentDashboard({
           <div className="card">
             <h4>How This Website Works</h4>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-              1) Track your assigned ward truck on <strong>Home & GPS Map</strong>. 2) Use the bottom-right <strong>Bin Helper Bot</strong> to check waste bin rules. 3) Log civic issues under <strong>Complaints</strong> with a unique ID. 4) Book bulky/recyclable/apartment pickups or browse NGOs under <strong>Services & Marketplace</strong>.
+              1) Track your assigned ward truck on <strong>Live Map</strong>. 2) Use the bottom-right <strong>Bin Helper Bot</strong> to check waste bin rules. 3) Log civic issues under <strong>Complaints</strong> with a unique ID. 4) Book bulky/recyclable/apartment pickups or browse NGOs under <strong>Services</strong>.
             </p>
           </div>
         </div>
@@ -695,57 +725,66 @@ export function ResidentDashboard({
             </div>
           )}
 
-          {/* 6 Interactive Tiles */}
+          {/* 6 Interactive Service Tiles */}
           <div className="grid-3">
-            <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('bulky')}>
-              <h4>1. Bulky Waste Pickup</h4>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+            <div className="interactive-tile" onClick={() => setActiveTile('bulky')}>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">01 • On-Demand</div>
+              <h4 className="font-bold mt-1">Bulky Waste Pickup</h4>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 Furniture, mattresses, and large appliances.
               </p>
-              <p style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
-                <strong>₹{SERVICE_RATES.bulkyPickup.baseRate.toLocaleString('en-IN')}</strong> — {SERVICE_RATES.bulkyPickup.unitLabel}
+              <p style={{ fontSize: '0.84rem', marginTop: '0.5rem', color: 'var(--primary)', fontWeight: 700 }}>
+                ₹{SERVICE_RATES.bulkyPickup.baseRate.toLocaleString('en-IN')} — {SERVICE_RATES.bulkyPickup.unitLabel}
               </p>
             </div>
-            <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('ngos')}>
-              <h4>2. NGOs Directory</h4>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+            <div className="interactive-tile" onClick={() => setActiveTile('ngos')}>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-600">02 • Community</div>
+              <h4 className="font-bold mt-1">NGOs Directory</h4>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 Search NGOs, communities, activities & free/paid info.
               </p>
+              <p style={{ fontSize: '0.84rem', marginTop: '0.5rem', color: 'var(--accent)', fontWeight: 700 }}>
+                {partnersList.length} Verified Partners
+              </p>
             </div>
-            <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('recyclable')}>
-              <h4>3. Recyclable Pickup</h4>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+            <div className="interactive-tile" onClick={() => setActiveTile('recyclable')}>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">03 • Recovery</div>
+              <h4 className="font-bold mt-1">Recyclable Pickup</h4>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 Paper, plastics, e-waste, and metal collection.
               </p>
-              <p style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
-                <strong>₹{SERVICE_RATES.recyclablePickup.baseRate.toLocaleString('en-IN')}</strong> — {SERVICE_RATES.recyclablePickup.unitLabel}
+              <p style={{ fontSize: '0.84rem', marginTop: '0.5rem', color: 'var(--primary)', fontWeight: 700 }}>
+                ₹{SERVICE_RATES.recyclablePickup.baseRate.toLocaleString('en-IN')} — {SERVICE_RATES.recyclablePickup.unitLabel}
               </p>
             </div>
-            <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('apartment')}>
-              <h4>4. Apartment Bulk Pickup</h4>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+            <div className="interactive-tile" onClick={() => setActiveTile('apartment')}>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600">04 • RWA / Bulk</div>
+              <h4 className="font-bold mt-1">Apartment Bulk Pickup</h4>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 Recurring schedules & day-wise waste plans for apartments.
               </p>
-              <p style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
-                <strong>₹{SERVICE_RATES.apartmentBulk.baseRate.toLocaleString('en-IN')}</strong> — {SERVICE_RATES.apartmentBulk.unitLabel}
+              <p style={{ fontSize: '0.84rem', marginTop: '0.5rem', color: 'var(--primary)', fontWeight: 700 }}>
+                ₹{SERVICE_RATES.apartmentBulk.baseRate.toLocaleString('en-IN')} — {SERVICE_RATES.apartmentBulk.unitLabel}
               </p>
             </div>
-            <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('cleaning')}>
-              <h4>5. Cleaning & Waste Systems</h4>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+            <div className="interactive-tile" onClick={() => setActiveTile('cleaning')}>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-600">05 • Sanitation</div>
+              <h4 className="font-bold mt-1">Cleaning & Waste Systems</h4>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 Premises cleaning, hauling & waste system consultation.
               </p>
-              <p style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
-                <strong>₹{SERVICE_RATES.premisesCleaning.baseRate.toLocaleString('en-IN')}</strong> — {SERVICE_RATES.premisesCleaning.unitLabel}
+              <p style={{ fontSize: '0.84rem', marginTop: '0.5rem', color: 'var(--primary)', fontWeight: 700 }}>
+                ₹{SERVICE_RATES.premisesCleaning.baseRate.toLocaleString('en-IN')} — {SERVICE_RATES.premisesCleaning.unitLabel}
               </p>
             </div>
-            <div className="card" style={{ cursor: 'pointer' }} onClick={() => setActiveTile('marketplace')}>
-              <h4>6. Eco Supplies & Bins</h4>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+            <div className="interactive-tile" onClick={() => setActiveTile('marketplace')}>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">06 • Equipment</div>
+              <h4 className="font-bold mt-1">Eco Supplies & Bins</h4>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 Color-coded bins, compost kits & eco add-ons.
               </p>
-              <p style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
-                <strong>₹{SERVICE_RATES.ecoSupplies.baseRate.toLocaleString('en-IN')}</strong> — {SERVICE_RATES.ecoSupplies.unitLabel}
+              <p style={{ fontSize: '0.84rem', marginTop: '0.5rem', color: 'var(--primary)', fontWeight: 700 }}>
+                ₹{SERVICE_RATES.ecoSupplies.baseRate.toLocaleString('en-IN')} — {SERVICE_RATES.ecoSupplies.unitLabel}
               </p>
             </div>
           </div>

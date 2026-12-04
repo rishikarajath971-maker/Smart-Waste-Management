@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type {
   UserAccount,
   ServiceBooking,
 } from '../types';
 import { OtpModal } from '../components/OtpModal';
-import { PackageCheck, Building2, UserCog } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { SERVICE_RATES } from '../data/serviceRates';
 import { createUpiPaymentUri, DEMO_PARTNER_UPI_ID } from '../utils/payments';
@@ -20,6 +19,9 @@ interface PartnerDashboardProps {
   onOpenAccountModal: () => void;
 }
 
+type PartnerPage = 'requests' | 'public' | 'settings';
+const PARTNER_PAGE_ORDER: PartnerPage[] = ['requests', 'public', 'settings'];
+
 export function PartnerDashboard({
   user,
   bookings,
@@ -30,7 +32,7 @@ export function PartnerDashboard({
   onToggleTheme,
   onOpenAccountModal,
 }: PartnerDashboardProps) {
-  const [page, setPage] = useState<'requests' | 'public' | 'settings'>('requests');
+  const [page, setPage] = useState<PartnerPage>('requests');
   const [noticeText, setNoticeText] = useState<Record<string, string>>({});
 
   // Public profile fields
@@ -48,20 +50,20 @@ export function PartnerDashboard({
   const [editAddress, setEditAddress] = useState(user.address);
   const [pendingOtp, setPendingOtp] = useState<string | null>(null);
 
+  useEffect(() => {
+    const handleDrawerNav = (e: Event) => {
+      const custom = e as CustomEvent<{ index: number }>;
+      const targetPage = PARTNER_PAGE_ORDER[custom.detail?.index ?? 0];
+      if (targetPage) {
+        setPage(targetPage);
+      }
+    };
+    window.addEventListener('civic-nav-select', handleDrawerNav);
+    return () => window.removeEventListener('civic-nav-select', handleDrawerNav);
+  }, []);
+
   return (
     <div style={{ maxWidth: '1050px', margin: '0 auto', padding: '1.25rem' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.25rem' }}>
-        <button className={`btn ${page === 'requests' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('requests')}>
-          <PackageCheck size={16} /> 1. Incoming Requests & Orders ({bookings.length})
-        </button>
-        <button className={`btn ${page === 'public' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('public')}>
-          <Building2 size={16} /> 2. Public Profile
-        </button>
-        <button className={`btn ${page === 'settings' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('settings')}>
-          <UserCog size={16} /> 3. Settings & Profile
-        </button>
-      </div>
-
       {page === 'requests' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
           <h3>Resident Pickup Requests & Orders</h3>

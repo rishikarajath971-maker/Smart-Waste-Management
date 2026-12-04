@@ -8,7 +8,6 @@ import type {
   PlatformRules,
 } from './types';
 import { db, gpsSync } from './utils/storage';
-import { DEMO_DRIVER_ID, DEMO_DRIVER_LOCATION } from './data/seedData';
 import { AuthScreen } from './AuthScreen';
 import { TopHeader } from './components/TopHeader';
 import { AccountModal } from './components/AccountModal';
@@ -43,7 +42,7 @@ export function App() {
     db.setTheme(theme);
   }, [theme]);
 
-  // Real-time cross-tab sync so residents immediately receive driver GPS updates
+  // Real-time cross-tab sync so residents immediately receive driver GPS ON/OFF & live coordinates
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
       if (e.key === 'blr_waste_users' && e.newValue) {
@@ -69,10 +68,10 @@ export function App() {
             ? {
                 ...u,
                 gpsActive: payload.gpsActive,
-                gpsLat: payload.lat,
-                gpsLng: payload.lng,
-                gpsAccuracy: payload.accuracy,
-                gpsUpdatedAt: payload.updatedAt,
+                gpsLat: payload.gpsActive ? payload.lat : undefined,
+                gpsLng: payload.gpsActive ? payload.lng : undefined,
+                gpsAccuracy: payload.gpsActive ? payload.accuracy : undefined,
+                gpsUpdatedAt: payload.gpsActive ? payload.updatedAt : undefined,
               }
             : u
         )
@@ -251,45 +250,37 @@ export function App() {
     }
   };
 
+  // Every driver broadcasts real device GPS when ON and cleanly clears when OFF
   const handleToggleDriverGps = (active: boolean) => {
     if (!activeUser) return;
-    const isDemoDriver = activeUser.id === DEMO_DRIVER_ID;
-    const demoGpsUpdatedAt = new Date().toLocaleTimeString();
     setUsers((prev) =>
       prev.map((u) =>
         u.id === activeUser.id
           ? {
               ...u,
               gpsActive: active,
-              ...(active && isDemoDriver
-                ? {
-                    gpsLat: DEMO_DRIVER_LOCATION.lat,
-                    gpsLng: DEMO_DRIVER_LOCATION.lng,
-                    gpsAccuracy: 30,
-                    gpsUpdatedAt: demoGpsUpdatedAt,
-                  }
-                : active
-                  ? {}
-                  : {
-                      gpsLat: undefined,
-                      gpsLng: undefined,
-                      gpsAccuracy: undefined,
-                      gpsUpdatedAt: undefined,
-                    }),
+              ...(active
+                ? {}
+                : {
+                    gpsLat: undefined,
+                    gpsLng: undefined,
+                    gpsAccuracy: undefined,
+                    gpsUpdatedAt: undefined,
+                  }),
             }
           : u
       )
     );
-    const gpsLocation = isDemoDriver && active ? DEMO_DRIVER_LOCATION : null;
     gpsSync.broadcast({
       driverId: activeUser.id,
       driverEmail: activeUser.email,
       wardNumber: activeUser.assignedWard,
+      locality: activeUser.address,
       gpsActive: active,
-      lat: active ? gpsLocation?.lat ?? activeUser.gpsLat : undefined,
-      lng: active ? gpsLocation?.lng ?? activeUser.gpsLng : undefined,
-      accuracy: active ? (gpsLocation ? 30 : activeUser.gpsAccuracy) : undefined,
-      updatedAt: active ? (isDemoDriver ? demoGpsUpdatedAt : activeUser.gpsUpdatedAt) : undefined,
+      lat: active ? activeUser.gpsLat : undefined,
+      lng: active ? activeUser.gpsLng : undefined,
+      accuracy: active ? activeUser.gpsAccuracy : undefined,
+      updatedAt: active ? activeUser.gpsUpdatedAt : undefined,
     });
     if (active) {
       const impactedResidents = users.filter(
@@ -303,14 +294,14 @@ export function App() {
         addNotification({
           userEmail: r.email,
           type: 'gps_on',
-          message: `Driver ${activeUser.name} turned ${isDemoDriver ? 'stationary demo GPS' : 'Live GPS'} ON for Ward ${activeUser.assignedWard || r.wardNumber || '198'}.`,
+          message: `Driver ${activeUser.name} turned Live GPS ON for Ward ${activeUser.assignedWard || r.wardNumber || '151'}.`,
         });
       });
     }
   };
 
   const handleUpdateDriverLocation = (lat: number, lng: number, accuracy?: number) => {
-    if (!activeUser || activeUser.id === DEMO_DRIVER_ID) return;
+    if (!activeUser) return;
     const updatedAt = new Date().toLocaleTimeString();
     setUsers((prev) =>
       prev.map((u) =>
@@ -330,6 +321,7 @@ export function App() {
       driverId: activeUser.id,
       driverEmail: activeUser.email,
       wardNumber: activeUser.assignedWard,
+      locality: activeUser.address,
       gpsActive: true,
       lat,
       lng,

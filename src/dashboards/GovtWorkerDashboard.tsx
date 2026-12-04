@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type {
   UserAccount,
   Complaint,
@@ -6,7 +6,6 @@ import type {
 } from '../types';
 import { VENDORS_AND_CONTRACTS } from '../data/seedData';
 import { OtpModal } from '../components/OtpModal';
-import { UserCheck, Truck, FileText, UserCog } from 'lucide-react';
 
 interface GovtWorkerDashboardProps {
   user: UserAccount;
@@ -21,6 +20,9 @@ interface GovtWorkerDashboardProps {
   onOpenAccountModal: () => void;
 }
 
+type GovtWorkerPage = 'assign' | 'workforce' | 'vendors' | 'settings';
+const GOVT_WORKER_PAGE_ORDER: GovtWorkerPage[] = ['assign', 'workforce', 'vendors', 'settings'];
+
 export function GovtWorkerDashboard({
   user,
   allUsers,
@@ -33,7 +35,7 @@ export function GovtWorkerDashboard({
   onToggleTheme,
   onOpenAccountModal,
 }: GovtWorkerDashboardProps) {
-  const [page, setPage] = useState<'assign' | 'workforce' | 'vendors' | 'settings'>('assign');
+  const [page, setPage] = useState<GovtWorkerPage>('assign');
   const [selectedStaff, setSelectedStaff] = useState<Record<string, string>>({});
   const [manualScoreInput, setManualScoreInput] = useState<Record<string, string>>({});
 
@@ -41,27 +43,24 @@ export function GovtWorkerDashboard({
   const [editAddress, setEditAddress] = useState(user.address);
   const [pendingOtp, setPendingOtp] = useState<string | null>(null);
 
+  useEffect(() => {
+    const handleDrawerNav = (e: Event) => {
+      const custom = e as CustomEvent<{ index: number }>;
+      const targetPage = GOVT_WORKER_PAGE_ORDER[custom.detail?.index ?? 0];
+      if (targetPage) {
+        setPage(targetPage);
+      }
+    };
+    window.addEventListener('civic-nav-select', handleDrawerNav);
+    return () => window.removeEventListener('civic-nav-select', handleDrawerNav);
+  }, []);
+
   const clearingStaff = allUsers.filter((u) => u.role === 'clearing_staff');
   const drivers = allUsers.filter((u) => u.role === 'driver');
   const cleaningPartners = allUsers.filter((u) => u.role === 'partner');
 
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.25rem' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.25rem' }}>
-        <button className={`btn ${page === 'assign' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('assign')}>
-          <UserCheck size={16} /> 1. Assignment & Score Audits
-        </button>
-        <button className={`btn ${page === 'workforce' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('workforce')}>
-          <Truck size={16} /> 2. Workforce & Fleet
-        </button>
-        <button className={`btn ${page === 'vendors' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('vendors')}>
-          <FileText size={16} /> 3. Vendors & Contracts
-        </button>
-        <button className={`btn ${page === 'settings' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('settings')}>
-          <UserCog size={16} /> 4. Settings & Profile
-        </button>
-      </div>
-
       {page === 'assign' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div className="card">

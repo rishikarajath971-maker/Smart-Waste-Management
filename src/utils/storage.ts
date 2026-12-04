@@ -26,6 +26,7 @@ const KEYS = {
   TICKETS: 'blr_waste_tickets',
   RULES: 'blr_waste_rules',
   THEME: 'blr_waste_theme',
+  LIVE_GPS_PREFIX: 'blr_live_gps_',
   DEMO_CLEARED_FLAG: 'blr_demo_and_logins_cleared_v3',
   DEMO_SEEDED_FLAG: 'blr_demo_data_seeded_v4',
   DEMO_PROFILE_FIELDS_FLAG: 'blr_demo_profile_fields_v1',
@@ -40,7 +41,6 @@ function purgeDemoDataOnce(): void {
   if (localStorage.getItem(KEYS.DEMO_CLEARED_FLAG) === 'true') return;
 
   try {
-    // Clear all existing logins and saved device accounts
     localStorage.setItem(KEYS.USERS, JSON.stringify([]));
     localStorage.setItem(KEYS.DEVICE_ACCOUNTS, JSON.stringify([]));
     localStorage.removeItem(KEYS.ACTIVE_USER_ID);
@@ -198,6 +198,7 @@ export interface LiveGpsBroadcast {
   driverId: string;
   driverEmail: string;
   wardNumber?: string;
+  locality?: string;
   gpsActive: boolean;
   lat?: number;
   lng?: number;
@@ -207,27 +208,75 @@ export interface LiveGpsBroadcast {
 
 const GPS_CHANNEL_NAME = 'blr_live_gps_channel';
 
+/**
+ * Supabase-Ready Live GPS Telemetry Adapter
+ * - Right now: Persists latest driver telemetry in localStorage & syncs across tabs via BroadcastChannel + storage events.
+ * - Later: When you add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY in .env, plug your Supabase Realtime channel
+ *   and upsert into `driver_locations` right inside `broadcast()` and `subscribe()`.
+ */
 export const gpsSync = {
+  isSupabaseConfigured: () =>
+    Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY),
+
+  getLatestForDriver: (driverId: string): LiveGpsBroadcast | null => {
+    try {
+      const raw = localStorage.getItem(`${KEYS.LIVE_GPS_PREFIX}${driverId}`);
+      return raw ? (JSON.parse(raw) as LiveGpsBroadcast) : null;
+    } catch {
+      return null;
+    }
+  },
+
   broadcast: (payload: LiveGpsBroadcast) => {
     try {
+      if (payload.gpsActive) {
+        localStorage.setItem(`${KEYS.LIVE_GPS_PREFIX}${payload.driverId}`, JSON.stringify(payload));
+      } else {
+        localStorage.removeItem(`${KEYS.LIVE_GPS_PREFIX}${payload.driverId}`);
+      }
       if (typeof BroadcastChannel !== 'undefined') {
         const ch = new BroadcastChannel(GPS_CHANNEL_NAME);
         ch.postMessage(payload);
         ch.close();
       }
     } catch {
-      // Ignore BroadcastChannel errors in unsupported environments
+      // Ignore BroadcastChannel/storage errors in restricted environments
     }
   },
+
   subscribe: (onUpdate: (payload: LiveGpsBroadcast) => void): (() => void) => {
-    if (typeof BroadcastChannel === 'undefined') return () => {};
-    const ch = new BroadcastChannel(GPS_CHANNEL_NAME);
-    ch.onmessage = (ev: MessageEvent<LiveGpsBroadcast>) => {
-      if (ev.data && ev.data.driverId) {
-        onUpdate(ev.data);
-      }
-    };
-    return () => ch.close();
+    const cleanups: (() => void)[] = [];
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel(GPS_CHANNEL_NAME);
+      ch.onmessage = (ev: MessageEvent<LiveGpsBroadcast>) => {
+        if (ev.data && ev.data.driverId) {
+          onUpdate(ev.data);
+        }
+      };
+      cleanups.push(() => ch.close());
+    }
+
+    if (typeof window !== 'undefined') {
+      const onStorage = (ev: StorageEvent) => {
+        if (!ev.key?.startsWith(KEYS.LIVE_GPS_PREFIX)) return;
+        const driverId = ev.key.slice(KEYS.LIVE_GPS_PREFIX.length);
+        if (!ev.newValue) {
+          onUpdate({ driverId, driverEmail: '', gpsActive: false });
+          return;
+        }
+        try {
+          const parsed = JSON.parse(ev.newValue) as LiveGpsBroadcast;
+          onUpdate(parsed);
+        } catch {
+          // Ignore malformed GPS storage event
+        }
+      };
+      window.addEventListener('storage', onStorage);
+      cleanups.push(() => window.removeEventListener('storage', onStorage));
+    }
+
+    return () => cleanups.forEach((fn) => fn());
   },
 };
 
