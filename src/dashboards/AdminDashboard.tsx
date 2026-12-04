@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type {
   UserAccount,
   Complaint,
@@ -7,7 +7,6 @@ import type {
 } from '../types';
 import { BENGALURU_WARDS } from '../data/seedData';
 import { OtpModal } from '../components/OtpModal';
-import { ShieldCheck, BarChart3, Sliders, UserCog } from 'lucide-react';
 
 interface AdminDashboardProps {
   user: UserAccount;
@@ -23,6 +22,9 @@ interface AdminDashboardProps {
   onOpenAccountModal: () => void;
 }
 
+type AdminPage = 'verify' | 'analytics' | 'rules' | 'settings';
+const ADMIN_PAGE_ORDER: AdminPage[] = ['verify', 'analytics', 'rules', 'settings'];
+
 export function AdminDashboard({
   user,
   allUsers,
@@ -36,7 +38,7 @@ export function AdminDashboard({
   onToggleTheme,
   onOpenAccountModal,
 }: AdminDashboardProps) {
-  const [page, setPage] = useState<'verify' | 'analytics' | 'rules' | 'settings'>('verify');
+  const [page, setPage] = useState<AdminPage>('verify');
 
   const [prohibited, setProhibited] = useState(rules.prohibitedMaterials);
   const [warnings, setWarnings] = useState(rules.civicWarnings);
@@ -47,6 +49,18 @@ export function AdminDashboard({
   const [editAddress, setEditAddress] = useState(user.address);
   const [pendingOtp, setPendingOtp] = useState<string | null>(null);
 
+  useEffect(() => {
+    const handleDrawerNav = (e: Event) => {
+      const custom = e as CustomEvent<{ index: number }>;
+      const targetPage = ADMIN_PAGE_ORDER[custom.detail?.index ?? 0];
+      if (targetPage) {
+        setPage(targetPage);
+      }
+    };
+    window.addEventListener('civic-nav-select', handleDrawerNav);
+    return () => window.removeEventListener('civic-nav-select', handleDrawerNav);
+  }, []);
+
   const manageableAccounts = allUsers.filter((u) => ['driver', 'partner', 'govt_worker', 'clearing_staff'].includes(u.role));
   const activeTrucks = allUsers.filter((u) => u.role === 'driver' && u.gpsActive).length;
   const openComplaints = complaints.filter((c) => c.status !== 'Resolved').length;
@@ -55,21 +69,6 @@ export function AdminDashboard({
 
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1.25rem' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.25rem' }}>
-        <button className={`btn ${page === 'verify' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('verify')}>
-          <ShieldCheck size={16} /> 1. User & Role Verification
-        </button>
-        <button className={`btn ${page === 'analytics' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('analytics')}>
-          <BarChart3 size={16} /> 2. Master Analytics
-        </button>
-        <button className={`btn ${page === 'rules' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('rules')}>
-          <Sliders size={16} /> 3. Content & Rules
-        </button>
-        <button className={`btn ${page === 'settings' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setPage('settings')}>
-          <UserCog size={16} /> 4. Settings & Profile
-        </button>
-      </div>
-
       {page === 'verify' ? (
         <div className="card">
           <h3>Approve & Manage Drivers, NGOs, Vendors & Government Workers</h3>

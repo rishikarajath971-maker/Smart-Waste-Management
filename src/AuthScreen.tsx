@@ -3,7 +3,7 @@ import type { UserAccount, UserRole } from './types';
 import { generateCode } from './utils/storage';
 import { OtpModal } from './components/OtpModal';
 import { SvgCaptcha, createCaptchaChallenge } from './components/SvgCaptcha';
-import { Shield, LogIn, UserPlus, Trash2 } from 'lucide-react';
+import { Shield, LogIn, UserPlus, Trash2, ChevronDown, ChevronUp, MapPin, CheckCircle2, Truck } from 'lucide-react';
 
 interface AuthScreenProps {
   users: UserAccount[];
@@ -15,6 +15,7 @@ interface AuthScreenProps {
 
 export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteUser, onDeleteAllUsers }: AuthScreenProps) {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [showDemoAccounts, setShowDemoAccounts] = useState(false);
 
   // Login state
   const [loginRole, setLoginRole] = useState<UserRole>('resident');
@@ -162,324 +163,741 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
     onRegisterSuccess(newUser);
   };
 
+  const inputStyle: React.CSSProperties = {
+    width: '100%',
+    padding: '0.6rem 0.75rem',
+    borderRadius: '6px',
+    border: '1px solid #CBD5E1',
+    backgroundColor: '#FFFFFF',
+    color: '#0F172A',
+    fontSize: '0.9rem',
+    outline: 'none',
+  };
+
+  const labelStyle: React.CSSProperties = {
+    display: 'block',
+    fontSize: '0.82rem',
+    fontWeight: 600,
+    color: '#334155',
+    marginBottom: '0.35rem',
+  };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.25rem', backgroundColor: 'var(--bg-secondary)' }}>
-      <div className="card" style={{ maxWidth: '540px', width: '100%' }}>
-        <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
-            <Shield size={24} />
-            <h2>Bengaluru Smart Waste & Civic Portal</h2>
+    <div
+      style={{
+        minHeight: '100vh',
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))',
+        backgroundColor: '#f2f0e8',
+        color: '#151b22',
+      }}
+    >
+      {/* Civic access panel */}
+      <div
+        style={{
+          backgroundColor: '#fbfaf6',
+          borderRight: '1px solid #d8d4c8',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          padding: '2.5rem clamp(1.5rem, 5vw, 4rem)',
+        }}
+      >
+        <div style={{ maxWidth: '420px', width: '100%', margin: '0 auto' }}>
+          {/* Brand Header */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.75rem' }}>
+            <div
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '4px',
+                backgroundColor: '#123f3a',
+                color: '#FFFFFF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Shield size={20} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: '#0F172A', lineHeight: 1.2 }}>
+                Bengaluru Civic Portal
+              </div>
+              <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                Smart Waste & Fleet Operations
+              </div>
+            </div>
           </div>
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-            Light & Dark Theme • Role-Based Access • Multi-Account Ready
+
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#0F172A', marginBottom: '0.35rem' }}>
+            {mode === 'login' ? 'Sign in to your workspace' : 'Create a civic account'}
+          </h1>
+          <p style={{ fontSize: '0.88rem', color: '#64748B', marginBottom: '1.5rem' }}>
+            {mode === 'login'
+              ? 'Select your operational role and enter your credentials.'
+              : 'Complete verification to access ward tracking and civic tools.'}
           </p>
-        </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '1.25rem' }}>
-          <button
-            type="button"
-            className={`btn ${mode === 'login' ? 'btn-primary' : 'btn-outline'}`}
-            style={{ justifyContent: 'center' }}
-            onClick={() => {
-              setMode('login');
-              setLoginError('');
+          {/* Segmented Tab Switcher */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              backgroundColor: '#F1F5F9',
+              padding: '4px',
+              borderRadius: '8px',
+              border: '1px solid #E2E8F0',
+              marginBottom: '1.5rem',
             }}
           >
-            <LogIn size={16} /> Login
-          </button>
-          <button
-            type="button"
-            className={`btn ${mode === 'signup' ? 'btn-primary' : 'btn-outline'}`}
-            style={{ justifyContent: 'center' }}
-            onClick={() => {
-              setMode('signup');
-              setSignupError('');
-            }}
-          >
-            <UserPlus size={16} /> Sign Up
-          </button>
-        </div>
-
-        {mode === 'login' ? (
-          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <div>
-              <label>Select Role</label>
-              <select value={loginRole} onChange={(e) => setLoginRole(e.target.value as UserRole)}>
-                <option value="resident">Resident</option>
-                <option value="clearing_staff">Support Staff — Complaint Clearing Staff</option>
-                <option value="govt_worker">Support Staff — Government Worker</option>
-                <option value="driver">Waste Truck Driver</option>
-                <option value="admin">Admin</option>
-                <option value="partner">Service & NGO Partner (Others)</option>
-              </select>
-            </div>
-            <div>
-              <label>Email Address</label>
-              <input type="email" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="you@example.com" required />
-            </div>
-            <div>
-              <label>Password</label>
-              <input type="password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Enter password" required />
-            </div>
-            {loginError && <p style={{ color: 'var(--alert)', fontSize: '0.85rem' }}>{loginError}</p>}
-            <button type="submit" className="btn btn-primary" style={{ justifyContent: 'center' }}>
-              Sign In
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setLoginError('');
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.4rem',
+                padding: '0.5rem',
+                borderRadius: '6px',
+                border: 'none',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                backgroundColor: mode === 'login' ? '#FFFFFF' : 'transparent',
+                color: mode === 'login' ? '#0F172A' : '#64748B',
+                boxShadow: mode === 'login' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+              }}
+            >
+              <LogIn size={15} /> Sign In
             </button>
-
-            {users.length > 0 && (
-              <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-                    Existing Logins ({users.length})
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-alert"
-                    style={{ fontSize: '0.75rem', padding: '0.25rem 0.55rem' }}
-                    onClick={onDeleteAllUsers}
-                  >
-                    <Trash2 size={13} /> Delete All Logins
-                  </button>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                  {users.map((u) => (
-                    <div
-                      key={u.id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '0.5rem',
-                        padding: '0.5rem 0.65rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border)',
-                        backgroundColor: 'var(--bg-secondary)',
-                        fontSize: '0.82rem',
-                      }}
-                    >
-                      <div>
-                        <strong>{u.name}</strong> ({u.role.replace('_', ' ').toUpperCase()})
-                        <div style={{ color: 'var(--text-muted)', fontSize: '0.76rem' }}>{u.email}</div>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-alert"
-                        style={{ fontSize: '0.74rem', padding: '0.25rem 0.55rem' }}
-                        onClick={() => onDeleteUser(u.id)}
-                      >
-                        <Trash2 size={13} /> Delete
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </form>
-        ) : step === 1 ? (
-          <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <div style={{ fontSize: '0.85rem', fontWeight: 700 }}>Step 1 of 3: Email & OTP Verification</div>
-            <div>
-              <label>Email Address</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@domain.com" required />
-            </div>
-            {otpVerified && (
-              <div style={{ padding: '0.5rem 0.75rem', borderRadius: '8px', backgroundColor: 'var(--primary)', color: '#121212', fontSize: '0.85rem', fontWeight: 600 }}>
-                Email OTP Verified! Proceeding to Step 2...
-              </div>
-            )}
-            {signupError && <p style={{ color: 'var(--alert)', fontSize: '0.85rem' }}>{signupError}</p>}
-            <button type="submit" className="btn btn-primary" style={{ justifyContent: 'center' }}>
-              Send Email OTP
+            <button
+              type="button"
+              onClick={() => {
+                setMode('signup');
+                setSignupError('');
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.4rem',
+                padding: '0.5rem',
+                borderRadius: '6px',
+                border: 'none',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                backgroundColor: mode === 'signup' ? '#FFFFFF' : 'transparent',
+                color: mode === 'signup' ? '#0F172A' : '#64748B',
+                boxShadow: mode === 'signup' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+              }}
+            >
+              <UserPlus size={15} /> Register
             </button>
-          </form>
-        ) : step === 2 ? (
-          <form onSubmit={handleStep2Next} style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-            <div style={{ fontSize: '0.85rem', fontWeight: 700 }}>Step 2 of 3: Role, Password, Captcha & Terms</div>
-            <div>
-              <label>Choose Account Role</label>
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value as UserRole)}
-              >
-                <option value="resident">Resident</option>
-                <option value="clearing_staff">Support Staff</option>
-                <option value="driver">Waste Truck Driver</option>
-                <option value="admin">Admin</option>
-                <option value="partner">Service & NGO Partner (Others)</option>
-              </select>
-            </div>
+          </div>
 
-            {role === 'clearing_staff' && (
+          {mode === 'login' ? (
+            <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
-                <label>Support Staff Sub-Role</label>
-                <select value={supportSubRole} onChange={(e) => setSupportSubRole(e.target.value as 'clearing_staff' | 'govt_worker')}>
-                  <option value="clearing_staff">Complaint Clearing Staff</option>
-                  <option value="govt_worker">Government Worker</option>
+                <label style={labelStyle}>Operational Role</label>
+                <select value={loginRole} onChange={(e) => setLoginRole(e.target.value as UserRole)} style={inputStyle}>
+                  <option value="resident">Resident</option>
+                  <option value="clearing_staff">Support Staff — Complaint Clearing Staff</option>
+                  <option value="govt_worker">Support Staff — Government Worker</option>
+                  <option value="driver">Waste Truck Driver</option>
+                  <option value="admin">Admin</option>
+                  <option value="partner">Service & NGO Partner (Others)</option>
                 </select>
               </div>
-            )}
-
-            <div>
-              <label>Create Password (min 6 chars)</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-            </div>
-
-            <SvgCaptcha
-              challenge={captchaChallenge}
-              value={captchaAnswer}
-              onChange={setCaptchaAnswer}
-              onRefresh={() => {
-                setCaptchaAnswer('');
-                setCaptchaChallenge(createCaptchaChallenge());
-              }}
-            />
-
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500, cursor: 'pointer' }}>
-              <input type="checkbox" checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} style={{ width: 'auto' }} />
-              I agree to the Bengaluru Civic Portal Terms and Conditions.
-            </label>
-
-            {signupError && <p style={{ color: 'var(--alert)', fontSize: '0.85rem' }}>{signupError}</p>}
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button type="button" className="btn btn-outline" onClick={() => setStep(1)}>Back</button>
-              <button type="submit" className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}>Continue to Onboarding</button>
-            </div>
-          </form>
-        ) : (
-          <form onSubmit={handleCompleteSignup} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <div style={{ fontSize: '0.85rem', fontWeight: 700 }}>Step 3 of 3: Role Onboarding Details</div>
-            <div>
-              <label>Full Name</label>
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
-            </div>
-
-            {finalRole === 'resident' && (
-              <>
-                <div>
-                  <label>Calling Name (Nickname)</label>
-                  <input type="text" value={callingName} onChange={(e) => setCallingName(e.target.value)} />
+              <div>
+                <label style={labelStyle}>Email Address</label>
+                <input
+                  type="email"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="you@blr.in"
+                  style={inputStyle}
+                  required
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>Password</label>
+                <input
+                  type="password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••"
+                  style={inputStyle}
+                  required
+                />
+              </div>
+              {loginError && (
+                <div
+                  style={{
+                    padding: '0.6rem 0.75rem',
+                    borderRadius: '6px',
+                    backgroundColor: '#FEF2F2',
+                    border: '1px solid #FECACA',
+                    color: '#B91C1C',
+                    fontSize: '0.82rem',
+                  }}
+                >
+                  {loginError}
                 </div>
+              )}
+              <button
+                type="submit"
+                style={{
+                  width: '100%',
+                  padding: '0.68rem',
+                  borderRadius: '6px',
+                  border: 'none',
+                  backgroundColor: '#0F766E',
+                  color: '#FFFFFF',
+                  fontWeight: 600,
+                  fontSize: '0.92rem',
+                  cursor: 'pointer',
+                  marginTop: '0.25rem',
+                }}
+              >
+                Continue to Dashboard
+              </button>
+
+              {/* Collapsible Demo Accounts Drawer (Hidden by default for clean presentation) */}
+              {users.length > 0 && (
+                <div style={{ marginTop: '1rem', borderTop: '1px solid #E2E8F0', paddingTop: '0.85rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowDemoAccounts(!showDemoAccounts)}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      backgroundColor: '#F8FAFC',
+                      border: '1px solid #E2E8F0',
+                      borderRadius: '6px',
+                      padding: '0.5rem 0.75rem',
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      color: '#475569',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span>Quick Demo Accounts ({users.length})</span>
+                    {showDemoAccounts ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  </button>
+
+                  {showDemoAccounts && (
+                    <div
+                      style={{
+                        marginTop: '0.5rem',
+                        border: '1px solid #E2E8F0',
+                        borderRadius: '6px',
+                        backgroundColor: '#FFFFFF',
+                        maxHeight: '210px',
+                        overflowY: 'auto',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '0.45rem 0.75rem',
+                          borderBottom: '1px solid #E2E8F0',
+                          backgroundColor: '#F8FAFC',
+                          fontSize: '0.75rem',
+                          color: '#64748B',
+                        }}
+                      >
+                        <span>Click a row to auto-fill credentials</span>
+                        <button
+                          type="button"
+                          onClick={onDeleteAllUsers}
+                          style={{
+                            border: 'none',
+                            background: 'transparent',
+                            color: '#DC2626',
+                            fontWeight: 600,
+                            fontSize: '0.75rem',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Clear All
+                        </button>
+                      </div>
+                      {users.map((u) => (
+                        <div
+                          key={u.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '0.5rem 0.75rem',
+                            borderBottom: '1px solid #F1F5F9',
+                            fontSize: '0.8rem',
+                          }}
+                        >
+                          <div
+                            onClick={() => {
+                              setLoginRole(u.role);
+                              setLoginEmail(u.email);
+                              setLoginPassword(u.password);
+                              setLoginError('');
+                            }}
+                            style={{ cursor: 'pointer', flex: 1 }}
+                          >
+                            <div style={{ fontWeight: 600, color: '#0F172A' }}>
+                              {u.name}{' '}
+                              <span style={{ fontSize: '0.7rem', color: '#0F766E', fontWeight: 700 }}>
+                                • {u.role.replace('_', ' ').toUpperCase()}
+                              </span>
+                            </div>
+                            <div style={{ color: '#64748B', fontSize: '0.74rem' }}>{u.email}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteUser(u.id)}
+                            title="Delete account"
+                            style={{
+                              border: '1px solid #FECACA',
+                              backgroundColor: '#FEF2F2',
+                              color: '#DC2626',
+                              borderRadius: '4px',
+                              padding: '0.25rem 0.4rem',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </form>
+          ) : step === 1 ? (
+            <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0F766E' }}>
+                Step 1 of 3 — Email Verification
+              </div>
+              <div>
+                <label style={labelStyle}>Email Address</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@domain.com"
+                  style={inputStyle}
+                  required
+                />
+              </div>
+              {otpVerified && (
+                <div
+                  style={{
+                    padding: '0.55rem 0.75rem',
+                    borderRadius: '6px',
+                    backgroundColor: '#F0FDF4',
+                    border: '1px solid #BBF7D0',
+                    color: '#166534',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  Email OTP Verified! Proceeding to Step 2...
+                </div>
+              )}
+              {signupError && <p style={{ color: '#DC2626', fontSize: '0.82rem' }}>{signupError}</p>}
+              <button
+                type="submit"
+                style={{
+                  width: '100%',
+                  padding: '0.68rem',
+                  borderRadius: '6px',
+                  border: 'none',
+                  backgroundColor: '#0F766E',
+                  color: '#FFFFFF',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Send Verification OTP
+              </button>
+            </form>
+          ) : step === 2 ? (
+            <form onSubmit={handleStep2Next} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0F766E' }}>
+                Step 2 of 3 — Role & Security
+              </div>
+              <div>
+                <label style={labelStyle}>Choose Account Role</label>
+                <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} style={inputStyle}>
+                  <option value="resident">Resident</option>
+                  <option value="clearing_staff">Support Staff</option>
+                  <option value="driver">Waste Truck Driver</option>
+                  <option value="admin">Admin</option>
+                  <option value="partner">Service & NGO Partner (Others)</option>
+                </select>
+              </div>
+
+              {role === 'clearing_staff' && (
                 <div>
-                  <label>Bengaluru Ward Number</label>
-                  <select value={wardNumber} onChange={(e) => setWardNumber(e.target.value)}>
-                    <option value="151">Ward 151 — Koramangala</option>
-                    <option value="174">Ward 174 — HSR Layout</option>
-                    <option value="177">Ward 177 — JP Nagar</option>
-                    <option value="168">Ward 168 — Jayanagar</option>
-                    <option value="82">Ward 82 — Indiranagar</option>
-                    <option value="198">Ward 198 — Hemmigepura (RR Nagar)</option>
+                  <label style={labelStyle}>Support Staff Sub-Role</label>
+                  <select
+                    value={supportSubRole}
+                    onChange={(e) => setSupportSubRole(e.target.value as 'clearing_staff' | 'govt_worker')}
+                    style={inputStyle}
+                  >
+                    <option value="clearing_staff">Complaint Clearing Staff</option>
+                    <option value="govt_worker">Government Worker</option>
                   </select>
                 </div>
-                <div>
-                  <label>Assigned Driver Name (Optional)</label>
-                  <input type="text" value={assignedDriverName} onChange={(e) => setAssignedDriverName(e.target.value)} placeholder="e.g., Driver Full Name" />
-                </div>
-                <div>
-                  <label>Assigned Driver Email ID (Optional)</label>
-                  <input type="email" value={assignedDriverEmail} onChange={(e) => setAssignedDriverEmail(e.target.value)} placeholder="driver@example.com" />
-                </div>
-              </>
-            )}
+              )}
 
-            {finalRole === 'driver' && (
-              <>
-                <div>
-                  <label>Assigned Ward Number</label>
-                  <select value={wardNumber} onChange={(e) => setWardNumber(e.target.value)}>
-                    <option value="151">Ward 151 — Koramangala</option>
-                    <option value="174">Ward 174 — HSR Layout</option>
-                    <option value="177">Ward 177 — JP Nagar</option>
-                    <option value="168">Ward 168 — Jayanagar</option>
-                    <option value="82">Ward 82 — Indiranagar</option>
-                    <option value="198">Ward 198 — Hemmigepura (RR Nagar)</option>
-                  </select>
-                </div>
-                <div>
-                  <label>Vehicle Number (Optional)</label>
-                  <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)} placeholder="e.g., KA-01-XX-0000" />
-                </div>
-              </>
-            )}
+              <div>
+                <label style={labelStyle}>Create Password (min 6 chars)</label>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  style={inputStyle}
+                  required
+                />
+              </div>
 
-            {finalRole === 'partner' && (
-              <>
-                <div>
-                  <label>Partner Category</label>
-                  <select value={partnerCategory} onChange={(e) => setPartnerCategory(e.target.value as typeof partnerCategory)}>
-                    <option value="NGO">NGO</option>
-                    <option value="Bulky Waste">Bulky Waste</option>
-                    <option value="Recyclable">Recyclable</option>
-                    <option value="Cleaning Services">Cleaning Services</option>
-                  </select>
-                </div>
-                <div>
-                  <label>Community Name</label>
-                  <input type="text" value={communityName} onChange={(e) => setCommunityName(e.target.value)} />
-                </div>
-                <div>
-                  <label>Service Areas</label>
-                  <input type="text" value={serviceAreas} onChange={(e) => setServiceAreas(e.target.value)} />
-                </div>
-                <div>
-                  <label>Service Pricing Notice</label>
-                  <select value={serviceType} onChange={(e) => setServiceType(e.target.value as 'Free' | 'Paid')}>
-                    <option value="Free">Free Service</option>
-                    <option value="Paid">Paid Service</option>
-                  </select>
-                </div>
-                <div>
-                  <label>Services Offered / Activities</label>
-                  <textarea rows={2} value={activities} onChange={(e) => setActivities(e.target.value)} />
-                </div>
-                {serviceType === 'Paid' && (
+              <SvgCaptcha
+                challenge={captchaChallenge}
+                value={captchaAnswer}
+                onChange={setCaptchaAnswer}
+                onRefresh={() => {
+                  setCaptchaAnswer('');
+                  setCaptchaChallenge(createCaptchaChallenge());
+                }}
+              />
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', color: '#334155', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={termsAccepted}
+                  onChange={(e) => setTermsAccepted(e.target.checked)}
+                  style={{ width: 'auto' }}
+                />
+                I agree to the Bengaluru Civic Portal Terms and Conditions.
+              </label>
+
+              {signupError && <p style={{ color: '#DC2626', fontSize: '0.82rem' }}>{signupError}</p>}
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  style={{
+                    padding: '0.65rem 1rem',
+                    borderRadius: '6px',
+                    border: '1px solid #CBD5E1',
+                    backgroundColor: '#FFFFFF',
+                    color: '#334155',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  style={{
+                    flex: 1,
+                    padding: '0.65rem',
+                    borderRadius: '6px',
+                    border: 'none',
+                    backgroundColor: '#0F766E',
+                    color: '#FFFFFF',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Continue to Onboarding
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleCompleteSignup} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0F766E' }}>
+                Step 3 of 3 — Profile & Ward Details
+              </div>
+              <div>
+                <label style={labelStyle}>Full Name</label>
+                <input type="text" value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} required />
+              </div>
+
+              {finalRole === 'resident' && (
+                <>
                   <div>
-                    <label>Partner UPI ID</label>
+                    <label style={labelStyle}>Calling Name (Nickname)</label>
+                    <input type="text" value={callingName} onChange={(e) => setCallingName(e.target.value)} style={inputStyle} />
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Bengaluru Ward Number</label>
+                    <select value={wardNumber} onChange={(e) => setWardNumber(e.target.value)} style={inputStyle}>
+                      <option value="151">Ward 151 — Koramangala</option>
+                      <option value="174">Ward 174 — HSR Layout</option>
+                      <option value="177">Ward 177 — JP Nagar</option>
+                      <option value="168">Ward 168 — Jayanagar</option>
+                      <option value="82">Ward 82 — Indiranagar</option>
+                      <option value="198">Ward 198 — Hemmigepura (RR Nagar)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Assigned Driver Name (Optional)</label>
                     <input
                       type="text"
-                      value={partnerUpiId}
-                      onChange={(e) => setPartnerUpiId(e.target.value)}
-                      placeholder="name@bank"
-                      required
+                      value={assignedDriverName}
+                      onChange={(e) => setAssignedDriverName(e.target.value)}
+                      placeholder="e.g., Driver Full Name"
+                      style={inputStyle}
                     />
                   </div>
-                )}
-              </>
-            )}
+                  <div>
+                    <label style={labelStyle}>Assigned Driver Email ID (Optional)</label>
+                    <input
+                      type="email"
+                      value={assignedDriverEmail}
+                      onChange={(e) => setAssignedDriverEmail(e.target.value)}
+                      placeholder="driver@example.com"
+                      style={inputStyle}
+                    />
+                  </div>
+                </>
+              )}
 
-            <div>
-              <label>Phone Number</label>
-              <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-            </div>
-            <div>
-              <label>Address</label>
-              <textarea rows={2} value={address} onChange={(e) => setAddress(e.target.value)} required />
-            </div>
+              {finalRole === 'driver' && (
+                <>
+                  <div>
+                    <label style={labelStyle}>Assigned Ward Number</label>
+                    <select value={wardNumber} onChange={(e) => setWardNumber(e.target.value)} style={inputStyle}>
+                      <option value="151">Ward 151 — Koramangala</option>
+                      <option value="174">Ward 174 — HSR Layout</option>
+                      <option value="177">Ward 177 — JP Nagar</option>
+                      <option value="168">Ward 168 — Jayanagar</option>
+                      <option value="82">Ward 82 — Indiranagar</option>
+                      <option value="198">Ward 198 — Hemmigepura (RR Nagar)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Vehicle Number (Optional)</label>
+                    <input
+                      type="text"
+                      value={vehicleNumber}
+                      onChange={(e) => setVehicleNumber(e.target.value)}
+                      placeholder="e.g., KA-01-XX-0000"
+                      style={inputStyle}
+                    />
+                  </div>
+                </>
+              )}
 
-            {signupError && <p style={{ color: 'var(--alert)', fontSize: '0.85rem' }}>{signupError}</p>}
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button type="button" className="btn btn-outline" onClick={() => setStep(2)}>Back</button>
-              <button type="submit" className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
-                Create Account
-              </button>
-            </div>
-          </form>
-        )}
+              {finalRole === 'partner' && (
+                <>
+                  <div>
+                    <label style={labelStyle}>Partner Category</label>
+                    <select
+                      value={partnerCategory}
+                      onChange={(e) => setPartnerCategory(e.target.value as typeof partnerCategory)}
+                      style={inputStyle}
+                    >
+                      <option value="NGO">NGO</option>
+                      <option value="Bulky Waste">Bulky Waste</option>
+                      <option value="Recyclable">Recyclable</option>
+                      <option value="Cleaning Services">Cleaning Services</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Community Name</label>
+                    <input type="text" value={communityName} onChange={(e) => setCommunityName(e.target.value)} style={inputStyle} />
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Service Areas</label>
+                    <input type="text" value={serviceAreas} onChange={(e) => setServiceAreas(e.target.value)} style={inputStyle} />
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Service Pricing Notice</label>
+                    <select value={serviceType} onChange={(e) => setServiceType(e.target.value as 'Free' | 'Paid')} style={inputStyle}>
+                      <option value="Free">Free Service</option>
+                      <option value="Paid">Paid Service</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Services Offered / Activities</label>
+                    <textarea rows={2} value={activities} onChange={(e) => setActivities(e.target.value)} style={inputStyle} />
+                  </div>
+                  {serviceType === 'Paid' && (
+                    <div>
+                      <label style={labelStyle}>Partner UPI ID</label>
+                      <input
+                        type="text"
+                        value={partnerUpiId}
+                        onChange={(e) => setPartnerUpiId(e.target.value)}
+                        placeholder="name@bank"
+                        style={inputStyle}
+                        required
+                      />
+                    </div>
+                  )}
+                </>
+              )}
 
-        {showOtpModal && (
-          <OtpModal
-            title="Verify Your Email Address"
-            email={email}
-            otpCode={generatedOtp}
-            onVerified={() => {
-              setOtpVerified(true);
-              setShowOtpModal(false);
-              setStep(2);
-            }}
-            onClose={() => setShowOtpModal(false)}
-          />
-        )}
+              <div>
+                <label style={labelStyle}>Phone Number</label>
+                <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} style={inputStyle} required />
+              </div>
+              <div>
+                <label style={labelStyle}>Address</label>
+                <textarea rows={2} value={address} onChange={(e) => setAddress(e.target.value)} style={inputStyle} required />
+              </div>
+
+              {signupError && <p style={{ color: '#DC2626', fontSize: '0.82rem' }}>{signupError}</p>}
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  style={{
+                    padding: '0.65rem 1rem',
+                    borderRadius: '6px',
+                    border: '1px solid #CBD5E1',
+                    backgroundColor: '#FFFFFF',
+                    color: '#334155',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  style={{
+                    flex: 1,
+                    padding: '0.65rem',
+                    borderRadius: '6px',
+                    border: 'none',
+                    backgroundColor: '#0F766E',
+                    color: '#FFFFFF',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Create Account
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
       </div>
+
+      {/* Ward route board */}
+      <div
+        style={{
+          position: 'relative',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          padding: 'clamp(1.5rem, 4vw, 3.25rem)',
+          color: '#FFFFFF',
+          backgroundColor: '#123f3a',
+          backgroundImage:
+            'linear-gradient(rgba(220, 236, 224, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(220, 236, 224, 0.07) 1px, transparent 1px)',
+          backgroundSize: '32px 32px',
+          minHeight: '320px',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            width: '520px',
+            height: '520px',
+            right: '-210px',
+            bottom: '-260px',
+            borderRadius: '50%',
+            border: '72px solid rgba(191, 219, 182, 0.07)',
+          }}
+        />
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 600 420"
+          style={{
+            position: 'absolute',
+            inset: '0',
+            width: '100%',
+            height: '100%',
+            opacity: 0.62,
+          }}
+        >
+          <path d="M-30 315 C95 250, 175 355, 310 245 S510 165, 630 205" fill="none" stroke="#d6a23a" strokeWidth="5" strokeDasharray="14 12" />
+          <path d="M80 -20 C125 95, 70 180, 195 250 S350 360, 410 450" fill="none" stroke="#91b9ad" strokeWidth="2" />
+          <path d="M410 -30 C360 70, 430 160, 350 245 S260 345, 280 460" fill="none" stroke="#91b9ad" strokeWidth="2" />
+          <circle cx="310" cy="245" r="9" fill="#f4b942" stroke="#123f3a" strokeWidth="5" />
+          <circle cx="195" cy="250" r="5" fill="#fbfaf6" />
+          <circle cx="510" cy="205" r="5" fill="#fbfaf6" />
+        </svg>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            alignSelf: 'flex-start',
+            backgroundColor: '#f4b942',
+            color: '#17312e',
+            border: '1px solid #f8cf73',
+            borderRadius: '4px',
+            padding: '0.45rem 0.75rem',
+            fontSize: '0.78rem',
+            fontWeight: 800,
+            letterSpacing: '0.02em',
+            zIndex: 1,
+          }}
+        >
+          <MapPin size={14} /> BBMP Ward Operations • Bengaluru
+        </div>
+
+        <div style={{ maxWidth: '500px', zIndex: 1 }}>
+          <h2 style={{ fontFamily: 'Georgia, serif', fontSize: 'clamp(2rem, 4.2vw, 3.25rem)', fontWeight: 700, lineHeight: 1.03, marginBottom: '1rem', color: '#FFFFFF', letterSpacing: '-0.035em' }}>
+            Keep the ward moving.
+          </h2>
+          <p style={{ maxWidth: '430px', fontSize: '0.95rem', color: 'rgba(255, 255, 255, 0.82)', lineHeight: 1.65, marginBottom: '1.25rem' }}>
+            One live board for collection routes, resident reports and the partners who turn waste into a resource.
+          </p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.65rem', fontSize: '0.82rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', borderTop: '1px solid rgba(255,255,255,0.22)', paddingTop: '0.75rem' }}>
+              <Truck size={16} /> Live GPS fleet telemetry & ward arrival alerts
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', borderTop: '1px solid rgba(255,255,255,0.22)', paddingTop: '0.75rem' }}>
+              <CheckCircle2 size={16} /> Verified resident complaints & clearing staff dispatch
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {showOtpModal && (
+        <OtpModal
+          title="Verify Your Email Address"
+          email={email}
+          otpCode={generatedOtp}
+          onVerified={() => {
+            setOtpVerified(true);
+            setShowOtpModal(false);
+            setStep(2);
+          }}
+          onClose={() => setShowOtpModal(false)}
+        />
+      )}
     </div>
   );
 }
