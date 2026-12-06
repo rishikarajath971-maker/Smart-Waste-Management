@@ -8,6 +8,7 @@ import type {
   PlatformRules,
 } from './types';
 import { db, gpsSync } from './utils/storage';
+import { insertComplaint, fetchComplaints } from './utils/complaintsApi';
 import { AuthScreen } from './AuthScreen';
 import { TopHeader } from './components/TopHeader';
 import { AccountModal } from './components/AccountModal';
@@ -100,8 +101,15 @@ export function App() {
   }, [defaultUserId]);
 
   useEffect(() => {
-    db.saveComplaints(complaints);
-  }, [complaints]);
+  fetchComplaints().then((remote) => {
+    if (remote.length === 0) return;
+    setComplaints((local) => {
+      const remoteIds = new Set(remote.map((r) => r.id));
+      const localOnly = local.filter((c) => !remoteIds.has(c.id));
+      return [...remote, ...localOnly];
+    });
+  });
+}, []);
 
   useEffect(() => {
     db.saveBookings(bookings);
@@ -181,8 +189,9 @@ export function App() {
   };
 
   const handleAddComplaint = (c: Complaint) => {
-    setComplaints((prev) => [c, ...prev]);
-  };
+  setComplaints((prev) => [c, ...prev]);
+  void insertComplaint(c).then((ok) => console.log('Saved to Supabase?', ok));
+};
 
   const handleReplyAndResolve = (complaintId: string, reply: string, resolve: boolean) => {
     const target = complaints.find((c) => c.id === complaintId);
