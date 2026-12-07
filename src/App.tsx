@@ -10,6 +10,7 @@ import type {
 import { db, gpsSync } from './utils/storage';
 import { insertComplaint, fetchComplaints, updateComplaint } from './utils/complaintsApi';
 import { insertBooking, fetchBookings, updateBooking } from './utils/bookingsApi';
+import { updateUserProfile, fetchUserProfiles } from './utils/usersApi';
 import { AuthScreen } from './AuthScreen';
 import { TopHeader } from './components/TopHeader';
 import { AccountModal } from './components/AccountModal';
@@ -126,6 +127,22 @@ export function App() {
   });
 }, []);
 
+useEffect(() => {
+  if (!activeUserId) return;
+  fetchUserProfiles().then((remote) => {
+    if (remote.length === 0) return;
+    setUsers((local) => {
+      const remoteIds = new Set(remote.map((r) => r.id));
+      const localOnly = local.filter((u) => !remoteIds.has(u.id));
+      const merged = remote.map((r) => {
+        const l = local.find((u) => u.id === r.id);
+        return l ? { ...r, password: l.password } : r;
+      });
+      return [...merged, ...localOnly];
+    });
+  });
+}, [activeUserId]);
+
   useEffect(() => {
     db.saveNotifications(notifications);
   }, [notifications]);
@@ -188,17 +205,19 @@ const handleLoginSuccess = (loggedIn: UserAccount) => {
   };
 
   const handleUpdateProfile = (updated: UserAccount) => {
-    setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-    addNotification({
-      userEmail: updated.email,
-      type: 'password_reset',
-      message: 'Profile details updated after Email OTP verification.',
-    });
-  };
+  setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+  void updateUserProfile(updated);
+  addNotification({
+    userEmail: updated.email,
+    type: 'password_reset',
+    message: 'Profile details updated after Email OTP verification.',
+  });
+};
 
-  const handleUpdateResidentLocation = (updated: UserAccount) => {
-    setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-  };
+const handleUpdateResidentLocation = (updated: UserAccount) => {
+  setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+  void updateUserProfile(updated);
+};
 
   const handleAddComplaint = (c: Complaint) => {
   setComplaints((prev) => [c, ...prev]);
@@ -359,25 +378,34 @@ const handleIssuePriorNotice = (bookingId: string, notice: string) => {
   };
 
   const handleGradeResident = (residentEmail: string, score: number) => {
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.email !== residentEmail || u.role !== 'resident') return u;
-        const count = u.gradeCount || 1;
-        const current = u.civicGrade ?? 4.5;
-        const nextGrade = (current * count + score) / (count + 1);
-        return { ...u, civicGrade: nextGrade, gradeCount: count + 1 };
-      })
-    );
-    addNotification({
-      userEmail: residentEmail,
-      type: 'civic_warning',
-      message: `Civic segregation & conduct rating (${score}/5) recorded for your account.`,
-    });
-  };
+  const target = users.find((u) => u.email === residentEmail && u.role === 'resident');
+  if (target) {
+    const count = target.gradeCount || 1;
+    const current = target.civicGrade ?? 4.5;
+    const nextGrade = (current * count + score) / (count + 1);
+    void updateUserProfile({ ...target, civicGrade: nextGrade, gradeCount: count + 1 });
+  }
+  setUsers((prev) =>
+    prev.map((u) => {
+      if (u.email !== residentEmail || u.role !== 'resident') return u;
+      const count = u.gradeCount || 1;
+      const current = u.civicGrade ?? 4.5;
+      const nextGrade = (current * count + score) / (count + 1);
+      return { ...u, civicGrade: nextGrade, gradeCount: count + 1 };
+    })
+  );
+  addNotification({
+    userEmail: residentEmail,
+    type: 'civic_warning',
+    message: `Civic segregation & conduct rating (${score}/5) recorded for your account.`,
+  });
+};
 
   const handleApproveUser = (userId: string, approved: boolean) => {
-    setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, approved } : u)));
-  };
+  setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, approved } : u)));
+  const target = users.find((u) => u.id === userId);
+  if (target) void updateUserProfile({ ...target, approved });
+};
 
   const handleRaiseScoreTicket = (ticket: ScoreTicket) => {
     setTickets((prev) => [ticket, ...prev]);
