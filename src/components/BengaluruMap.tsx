@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   MapContainer,
   TileLayer,
@@ -206,13 +206,79 @@ export function BengaluruMap({
   const userTargetPos: [number, number] | null = visibleMyCoords || residentHomePos;
   const activeMapCenter: [number, number] = driverPos || userTargetPos || fallbackCenter;
 
-  const distanceKm =
+  const [roadRoute, setRoadRoute] = useState<{
+    key: string;
+    coords: [number, number][];
+    distanceKm: number;
+    durationMin: number;
+  } | null>(null);
+  const lastRoutedRef = useRef<string | null>(null);
+
+  const dLat = driverPos?.[0];
+  const dLng = driverPos?.[1];
+  const tLat = userTargetPos?.[0];
+  const tLng = userTargetPos?.[1];
+  const routeKey =
+    dLat !== undefined && dLng !== undefined && tLat !== undefined && tLng !== undefined
+      ? `${dLat.toFixed(4)},${dLng.toFixed(4)}->${tLat.toFixed(4)},${tLng.toFixed(4)}`
+      : null;
+
+  useEffect(() => {
+    if (
+      dLat === undefined ||
+      dLng === undefined ||
+      tLat === undefined ||
+      tLng === undefined ||
+      !routeKey
+    ) {
+      lastRoutedRef.current = null;
+      return;
+    }
+
+    if (lastRoutedRef.current === routeKey) return;
+    lastRoutedRef.current = routeKey;
+
+    const controller = new AbortController();
+    const url = `https://router.project-osrm.org/route/v1/driving/${dLng},${dLat};${tLng},${tLat}?overview=full&geometries=geojson`;
+
+    fetch(url, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Route fetch failed'))))
+      .then((data) => {
+        const route = data?.routes?.[0];
+        const rawCoords = route?.geometry?.coordinates;
+        if (Array.isArray(rawCoords) && rawCoords.length > 0) {
+          const latLngs: [number, number][] = rawCoords.map(
+            ([lng, lat]: [number, number]) => [lat, lng]
+          );
+          setRoadRoute({
+            key: routeKey,
+            coords: latLngs,
+            distanceKm: Number(((route.distance || 0) / 1000).toFixed(2)),
+            durationMin: Math.max(1, Math.round((route.duration || 0) / 60)),
+          });
+        }
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') {
+          setRoadRoute(null);
+        }
+      });
+
+    return () => controller.abort();
+  }, [dLat, dLng, tLat, tLng, routeKey]);
+
+  const activeRoadRoute = routeKey && roadRoute?.key === routeKey ? roadRoute : null;
+
+  const straightDistanceKm =
     driverPos && userTargetPos
       ? Number(haversineKm(driverPos, userTargetPos).toFixed(2))
       : null;
+  const distanceKm = activeRoadRoute ? activeRoadRoute.distanceKm : straightDistanceKm;
   const etaMinutes =
     distanceKm !== null && !driverIsStationary
-      ? Math.max(1, Math.round((distanceKm / 20) * 60))
+      ? activeRoadRoute
+        ? activeRoadRoute.durationMin
+        : Math.max(1, Math.round((distanceKm / 20) * 60))
       : null;
 
   const isAnyGpsLive = Boolean(hasDriverCoords || (allowMyGps && trackingMyGps));
@@ -292,7 +358,7 @@ export function BengaluruMap({
                 ? distanceKm !== null
                   ? distanceKm <= 0.1
                     ? 'Waste collection vehicle has arrived nearby!'
-                    : `Vehicle is ${distanceKm} km away (${driverPos![0].toFixed(4)}, ${driverPos![1].toFixed(4)})`
+                    : `Vehicle is ${distanceKm} km away${activeRoadRoute ? ' (by road)' : ''} (${driverPos![0].toFixed(4)}, ${driverPos![1].toFixed(4)})`
                   : `Vehicle live at ${driverPos![0].toFixed(5)}, ${driverPos![1].toFixed(5)}`
                 : allowMyGps && trackingMyGps && myCoords
                   ? `Tracking your live GPS (${myCoords[0].toFixed(5)}, ${myCoords[1].toFixed(5)})`
@@ -367,15 +433,36 @@ export function BengaluruMap({
           <FollowVehicle position={activeMapCenter} />
 
           {driverPos && userTargetPos && (
-            <Polyline
-              positions={[driverPos, userTargetPos]}
-              pathOptions={{
-                color: '#059669',
-                weight: 5,
-                opacity: 0.9,
-                dashArray: '10, 8',
-              }}
-            />
+            activeRoadRoute ? (
+              <>
+                <Polyline
+                  positions={activeRoadRoute.coords}
+                  pathOptions={{
+                    color: '#064e3b',
+                    weight: 8,
+                    opacity: 0.35,
+                  }}
+                />
+                <Polyline
+                  positions={activeRoadRoute.coords}
+                  pathOptions={{
+                    color: '#059669',
+                    weight: 5,
+                    opacity: 0.95,
+                  }}
+                />
+              </>
+            ) : (
+              <Polyline
+                positions={[driverPos, userTargetPos]}
+                pathOptions={{
+                  color: '#059669',
+                  weight: 5,
+                  opacity: 0.8,
+                  dashArray: '10, 8',
+                }}
+              />
+            )
           )}
 
           {visibleMyCoords && (
