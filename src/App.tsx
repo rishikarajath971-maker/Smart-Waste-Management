@@ -11,6 +11,8 @@ import { db, gpsSync } from './utils/storage';
 import { insertComplaint, fetchComplaints, updateComplaint } from './utils/complaintsApi';
 import { insertBooking, fetchBookings, updateBooking } from './utils/bookingsApi';
 import { updateUserProfile, fetchUserProfiles } from './utils/usersApi';
+import { insertTicket, fetchTickets, updateTicket } from './utils/ticketsApi';
+import { insertNotification, fetchNotifications, markNotificationRead } from './utils/notificationsApi';
 import { AuthScreen } from './AuthScreen';
 import { TopHeader } from './components/TopHeader';
 import { AccountModal } from './components/AccountModal';
@@ -143,6 +145,30 @@ useEffect(() => {
   });
 }, [activeUserId]);
 
+useEffect(() => {
+  if (!activeUserId) return;
+  fetchTickets().then((remote) => {
+    if (remote.length === 0) return;
+    setTickets((local) => {
+      const remoteIds = new Set(remote.map((r) => r.id));
+      const localOnly = local.filter((t) => !remoteIds.has(t.id));
+      return [...remote, ...localOnly];
+    });
+  });
+}, [activeUserId]);
+
+useEffect(() => {
+  if (!activeUserId) return;
+  fetchNotifications().then((remote) => {
+    if (remote.length === 0) return;
+    setNotifications((local) => {
+      const remoteIds = new Set(remote.map((r) => r.id));
+      const localOnly = local.filter((n) => !remoteIds.has(n.id));
+      return [...remote, ...localOnly];
+    });
+  });
+}, [activeUserId]);
+
   useEffect(() => {
     db.saveNotifications(notifications);
   }, [notifications]);
@@ -156,14 +182,15 @@ useEffect(() => {
   }, [rules]);
 
   const addNotification = (n: Omit<NotificationItem, 'id' | 'createdAt' | 'read'>) => {
-    const item: NotificationItem = {
-      ...n,
-      id: 'n-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-      createdAt: new Date().toLocaleString(),
-      read: false,
-    };
-    setNotifications((prev) => [item, ...prev]);
+  const item: NotificationItem = {
+    ...n,
+    id: 'n-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+    createdAt: new Date().toLocaleString(),
+    read: false,
   };
+  setNotifications((prev) => [item, ...prev]);
+  void insertNotification(item);
+};
 
   const activeUser = users.find((u) => u.id === activeUserId) || null;
 
@@ -407,15 +434,22 @@ const handleIssuePriorNotice = (bookingId: string, notice: string) => {
   if (target) void updateUserProfile({ ...target, approved });
 };
 
-  const handleRaiseScoreTicket = (ticket: ScoreTicket) => {
-    setTickets((prev) => [ticket, ...prev]);
-  };
+const handleRaiseScoreTicket = (ticket: ScoreTicket) => {
+  setTickets((prev) => [ticket, ...prev]);
+  void insertTicket(ticket);
+};
 
-  const handleAuditTicket = (ticketId: string, finalScore: number) => {
-    setTickets((prev) =>
-      prev.map((t) => (t.id === ticketId ? { ...t, status: 'Audited', finalScore } : t))
-    );
-  };
+const handleAuditTicket = (ticketId: string, finalScore: number) => {
+  setTickets((prev) =>
+    prev.map((t) => (t.id === ticketId ? { ...t, status: 'Audited', finalScore } : t))
+  );
+  void updateTicket(ticketId, { status: 'Audited', finalScore });
+};
+
+const handleMarkNotificationRead = (id: string) => {
+  setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  void markNotificationRead(id);
+};
 
   if (!activeUser) {
     return (
@@ -436,9 +470,7 @@ const handleIssuePriorNotice = (bookingId: string, notice: string) => {
         theme={theme}
         notifications={notifications}
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-        onMarkRead={(id) =>
-          setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
-        }
+        onMarkRead={handleMarkNotificationRead}
         onOpenAccountModal={() => setShowAccountModal(true)}
         onLogout={handleLogout}
       />
