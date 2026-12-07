@@ -9,6 +9,7 @@ import type {
 } from './types';
 import { db, gpsSync } from './utils/storage';
 import { insertComplaint, fetchComplaints, updateComplaint } from './utils/complaintsApi';
+import { insertBooking, fetchBookings, updateBooking } from './utils/bookingsApi';
 import { AuthScreen } from './AuthScreen';
 import { TopHeader } from './components/TopHeader';
 import { AccountModal } from './components/AccountModal';
@@ -114,6 +115,16 @@ export function App() {
   useEffect(() => {
     db.saveBookings(bookings);
   }, [bookings]);
+  useEffect(() => {
+  fetchBookings().then((remote) => {
+    if (remote.length === 0) return;
+    setBookings((local) => {
+      const remoteIds = new Set(remote.map((r) => r.id));
+      const localOnly = local.filter((b) => !remoteIds.has(b.id));
+      return [...remote, ...localOnly];
+    });
+  });
+}, []);
 
   useEffect(() => {
     db.saveNotifications(notifications);
@@ -222,20 +233,24 @@ export function App() {
   };
 
   const handleAddBooking = (b: ServiceBooking) => {
-    setBookings((prev) => [b, ...prev]);
-  };
+  setBookings((prev) => [b, ...prev]);
+  void insertBooking(b);
+};
 
-  const handleCancelBooking = (id: string) => {
-    setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status: 'Cancelled' } : b)));
-  };
+const handleCancelBooking = (id: string) => {
+  setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status: 'Cancelled' } : b)));
+  void updateBooking(id, { status: 'Cancelled' });
+};
 
-  const handlePayBooking = (id: string) => {
-    setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, paymentStatus: 'Paid' } : b)));
-  };
+const handlePayBooking = (id: string) => {
+  setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, paymentStatus: 'Paid' } : b)));
+  void updateBooking(id, { paymentStatus: 'Paid' });
+};
 
-  const handleConfirmSlot = (bookingId: string, chosenSlot: string) => {
-    const target = bookings.find((b) => b.id === bookingId);
-    setBookings((prev) =>
+const handleConfirmSlot = (bookingId: string, chosenSlot: string) => {
+  const target = bookings.find((b) => b.id === bookingId);
+  void updateBooking(bookingId, { confirmedSlot: chosenSlot, status: 'Confirmed' });
+  setBookings((prev) =>
       prev.map((b) =>
         b.id === bookingId ? { ...b, confirmedSlot: chosenSlot, status: 'Confirmed' } : b
       )
@@ -249,9 +264,10 @@ export function App() {
     }
   };
 
-  const handleIssuePriorNotice = (bookingId: string, notice: string) => {
-    const target = bookings.find((b) => b.id === bookingId);
-    setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, priorNotice: notice } : b)));
+const handleIssuePriorNotice = (bookingId: string, notice: string) => {
+  const target = bookings.find((b) => b.id === bookingId);
+  void updateBooking(bookingId, { priorNotice: notice });
+  setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, priorNotice: notice } : b)));
     if (target) {
       addNotification({
         userEmail: target.residentEmail,
