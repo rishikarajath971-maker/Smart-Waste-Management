@@ -150,8 +150,9 @@ export function App() {
 
   const activeUser = users.find((u) => u.id === activeUserId) || null;
 
-  const handleLoginSuccess = (loggedIn: UserAccount) => {
-    setDeviceAccountIds((prev) => (prev.includes(loggedIn.id) ? prev : [...prev, loggedIn.id]));
+const handleLoginSuccess = (loggedIn: UserAccount) => {
+  setUsers((prev) => (prev.some((u) => u.id === loggedIn.id) ? prev : [...prev, loggedIn]));
+  setDeviceAccountIds((prev) => (prev.includes(loggedIn.id) ? prev : [...prev, loggedIn.id]));
     setActiveUserId(loggedIn.id);
     if (!defaultUserId) setDefaultUserId(loggedIn.id);
     setShowAccountModal(false);

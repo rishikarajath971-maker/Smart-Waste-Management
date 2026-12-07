@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { UserAccount, UserRole } from './types';
 import { generateCode } from './utils/storage';
 import { OtpModal } from './components/OtpModal';
+import { signUpWithSupabase, signInWithSupabase } from './utils/authApi';
+import { insertUserProfile, fetchProfileByEmail } from './utils/usersApi';
 import { SvgCaptcha, createCaptchaChallenge } from './components/SvgCaptcha';
 import { Shield, LogIn, UserPlus, Trash2, ChevronDown, ChevronUp, MapPin, CheckCircle2, Truck } from 'lucide-react';
 
@@ -55,25 +57,47 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
   const [partnerCategory, setPartnerCategory] = useState<'NGO' | 'Bulky Waste' | 'Recyclable' | 'Cleaning Services'>('NGO');
   const [signupError, setSignupError] = useState('');
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const found = users.find(
-      (u) =>
-        u.email.trim().toLowerCase() === loginEmail.trim().toLowerCase() &&
-        u.password === loginPassword &&
-        u.role === loginRole
-    );
-    if (!found) {
-      setLoginError('Invalid email, password, or selected role. Please check your credentials or sign up.');
+  const handleLogin = async (e: React.FormEvent) => {
+  e.preventDefault();
+  const emailInput = loginEmail.trim().toLowerCase();
+
+  // 1. Try the real Supabase login first
+  const { ok } = await signInWithSupabase(emailInput, loginPassword);
+  if (ok) {
+    const profile = await fetchProfileByEmail(emailInput);
+    if (profile) {
+      if (profile.role !== loginRole) {
+        setLoginError('This account is registered under a different role. Please select the correct role.');
+        return;
+      }
+      if (!profile.approved && profile.role !== 'resident') {
+        setLoginError('Your account is pending Admin approval.');
+        return;
+      }
+      setLoginError('');
+      onLoginSuccess(profile);
       return;
     }
-    if (!found.approved && found.role !== 'resident') {
-      setLoginError('Your account is pending Admin approval.');
-      return;
-    }
-    setLoginError('');
-    onLoginSuccess(found);
-  };
+  }
+
+  // 2. Fall back to the old local accounts
+  const found = users.find(
+    (u) =>
+      u.email.trim().toLowerCase() === emailInput &&
+      u.password === loginPassword &&
+      u.role === loginRole
+  );
+  if (!found) {
+    setLoginError('Invalid email, password, or selected role. Please check your credentials or sign up.');
+    return;
+  }
+  if (!found.approved && found.role !== 'resident') {
+    setLoginError('Your account is pending Admin approval.');
+    return;
+  }
+  setLoginError('');
+  onLoginSuccess(found);
+};
 
   const handleSendOtp = (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,7 +137,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
 
   const finalRole: UserRole = role === ('clearing_staff' as UserRole) ? supportSubRole : role;
 
-  const handleCompleteSignup = (e: React.FormEvent) => {
+  const handleCompleteSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim() || !address.trim()) {
       setSignupError('Please fill in Name, Phone Number, and Address.');
@@ -121,6 +145,16 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
     }
     if (finalRole === 'partner' && serviceType === 'Paid' && !partnerUpiId.trim()) {
       setSignupError('Please enter a UPI ID for your paid partner service.');
+      return;
+    }
+
+    setSignupError('');
+    const { id: authId, error: authError } = await signUpWithSupabase(
+      email.trim().toLowerCase(),
+      password
+    );
+    if (authError || !authId) {
+      setSignupError(authError ?? 'Could not create the account. Please try again.');
       return;
     }
 
@@ -134,7 +168,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
     };
 
     const newUser: UserAccount = {
-      id: 'u-' + Date.now(),
+            id: authId,
       accountNumber: generateCode(prefixMap[finalRole]),
       role: finalRole,
       email: email.trim().toLowerCase(),
@@ -160,6 +194,11 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
       partnerUpiId: finalRole === 'partner' ? partnerUpiId.trim() || undefined : undefined,
     };
 
+        const saved = await insertUserProfile(newUser);
+    if (!saved) {
+      setSignupError('Account created, but the profile could not be saved. Check the console.');
+      return;
+    }
     onRegisterSuccess(newUser);
   };
 
