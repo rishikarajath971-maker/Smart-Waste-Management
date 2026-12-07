@@ -8,7 +8,7 @@ import type {
   PlatformRules,
 } from './types';
 import { db, gpsSync } from './utils/storage';
-import { insertComplaint, fetchComplaints } from './utils/complaintsApi';
+import { insertComplaint, fetchComplaints, updateComplaint } from './utils/complaintsApi';
 import { AuthScreen } from './AuthScreen';
 import { TopHeader } from './components/TopHeader';
 import { AccountModal } from './components/AccountModal';
@@ -194,7 +194,8 @@ export function App() {
 };
 
   const handleReplyAndResolve = (complaintId: string, reply: string, resolve: boolean) => {
-    const target = complaints.find((c) => c.id === complaintId);
+  const target = complaints.find((c) => c.id === complaintId);
+  void updateComplaint(complaintId, { staffReply: reply, status: resolve ? 'Resolved' : 'Assigned' });
     setComplaints((prev) =>
       prev.map((c) =>
         c.id === complaintId
@@ -212,6 +213,7 @@ export function App() {
   };
 
   const handleAssignComplaint = (complaintId: string, staffEmail: string) => {
+  void updateComplaint(complaintId, { assignedToEmail: staffEmail, status: 'Assigned' });
     setComplaints((prev) =>
       prev.map((c) =>
         c.id === complaintId ? { ...c, assignedToEmail: staffEmail, status: 'Assigned' } : c

@@ -70,3 +70,20 @@ export async function fetchComplaints(): Promise<Complaint[]> {
   }
   return (data as ComplaintRow[]).map(fromRow);
 }
+
+export async function updateComplaint(
+  id: string,
+  changes: Partial<Pick<Complaint, 'status' | 'assignedToEmail' | 'staffReply'>>
+): Promise<boolean> {
+  const row: Record<string, string | null> = {};
+  if (changes.status !== undefined) row.status = changes.status;
+  if (changes.assignedToEmail !== undefined) row.assigned_to_email = changes.assignedToEmail;
+  if (changes.staffReply !== undefined) row.staff_reply = changes.staffReply;
+
+  const { error } = await supabase.from('complaints').update(row).eq('id', id);
+  if (error) {
+    console.error('Supabase update failed:', error.message);
+    return false;
+  }
+  return true;
+}
