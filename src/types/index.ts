@@ -9,9 +9,9 @@ export type UserRole =
 export type DriverWasteType =
   | 'Wet Waste'
   | 'Dry Waste'
-  | 'Hazardous / E-Waste'
+  | 'Hazardous Waste'
   | 'Sanitary / Biomedical'
-  | 'Mixed / General';
+  | 'All';
 
 export interface UserAccount {
   id: string;

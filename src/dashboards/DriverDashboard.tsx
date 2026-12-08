@@ -14,9 +14,9 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 const DRIVER_WASTE_TYPES: DriverWasteType[] = [
   'Wet Waste',
   'Dry Waste',
-  'Hazardous / E-Waste',
+  'Hazardous Waste',
   'Sanitary / Biomedical',
-  'Mixed / General',
+  'All',
 ];
 
 interface DriverDashboardProps {
