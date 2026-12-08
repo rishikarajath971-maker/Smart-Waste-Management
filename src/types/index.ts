@@ -9,7 +9,6 @@ export type UserRole =
 export type DriverWasteType =
   | 'Wet Waste'
   | 'Dry Waste'
-  | 'Hazardous Waste'
   | 'Sanitary / Biomedical'
   | 'All';
 
