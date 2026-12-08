@@ -126,13 +126,13 @@ export function TopHeader({
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
           {/* Left: Drawer Button + Brand */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open navigation menu"
               title="Open All Features & Account Menu"
-              className="top-header-icon-button"
+              className="top-header-icon-button shrink-0"
               style={{
                 position: 'relative',
                 width: '34px',
@@ -162,14 +162,14 @@ export function TopHeader({
               )}
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div
-                className="top-header-brand-mark"
+                className="top-header-brand-mark shrink-0"
                 style={{
-                  width: '30px',
-                  height: '30px',
+                  width: '32px',
+                  height: '32px',
                   borderRadius: '8px',
-                  background: 'linear-gradient(135deg, #0f766e 0%, #115e59 100%)',
+                  background: 'linear-gradient(135deg, #0f766e 0%, #123f3a 100%)',
                   color: '#ffffff',
                   display: 'flex',
                   alignItems: 'center',
@@ -178,29 +178,39 @@ export function TopHeader({
               >
                 <Recycle size={16} />
               </div>
-              <div>
-                <h1 className="text-sm font-bold tracking-tight leading-none">
+              <div className="min-w-0">
+                <h1 className="text-sm font-bold tracking-tight leading-none truncate">
                   Namma Bengaluru Civic Ops
                 </h1>
-                <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 truncate">
+                  <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
                   <span>{activeUser.role.replace('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}</span>
                   <span>•</span>
-                  <span>{activeUser.accountNumber}</span>
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{activeUser.accountNumber}</span>
+                  {activeUser.wardNumber && (
+                    <>
+                      <span className="hidden sm:inline">•</span>
+                      <span className="hidden sm:inline font-semibold text-emerald-700">
+                        Ward {activeUser.wardNumber}
+                      </span>
+                    </>
+                  )}
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Center: Direct Interactive Navigation Tabs */}
+          {/* Center: Desktop Segmented Pill Navigation (>= 768px) */}
           <nav
             aria-label="Primary sections"
+            className="top-header-desktop-nav"
             style={{
-              display: 'flex',
               alignItems: 'center',
               gap: '0.25rem',
-              overflowX: 'auto',
               padding: '0.2rem',
+              borderRadius: '8px',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border-color)',
             }}
           >
             {features.map((item) => {
@@ -221,11 +231,12 @@ export function TopHeader({
           </nav>
 
           {/* Right: Quick Theme & Alerts Controls */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onToggleTheme}
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="top-header-icon-button"
               style={{
                 width: '34px',
                 height: '34px',
@@ -248,6 +259,7 @@ export function TopHeader({
                 setDrawerOpen(true);
               }}
               title="Notifications"
+              className="top-header-icon-button"
               style={{
                 position: 'relative',
                 width: '34px',
@@ -287,6 +299,28 @@ export function TopHeader({
             </button>
           </div>
         </div>
+
+        {/* Mobile (< 768px) Horizontal Scrollable Pill Bar */}
+        <nav
+          aria-label="Mobile sections"
+          className="top-header-mobile-nav"
+        >
+          {features.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeIndex === item.index;
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => handleFeatureSelect(item.index, item.label)}
+                className={`nav-pill ${isActive ? 'active' : ''}`}
+              >
+                <Icon size={14} />
+                <span>{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
       </header>
 
       {/* Slide-Over Drawer */}

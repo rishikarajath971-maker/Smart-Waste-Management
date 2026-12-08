@@ -1,50 +1,50 @@
-/* Namma Bengaluru Civic Waste Portal — Tactile Civic Operations Console */
+/* Namma Bengaluru Civic Waste Portal — Sleek Architectural Civic Console */
 
 :root {
-  --bg-page: #f2f0e8;
-  --bg-main: #f2f0e8;
-  --bg-surface: #fbfaf6;
-  --bg-subtle: #e8e5da;
-  --bg-secondary: #e8e5da;
-  --bg-elevated: #f7f5ed;
-  --text: #14181f;
-  --text-primary: #14181f;
-  --text-secondary: #3f4756;
-  --text-muted: #687082;
-  --border: #dcd8ce;
-  --border-color: #dcd8ce;
-  --primary: #123f3a;
-  --primary-hover: #0b302c;
-  --primary-soft: rgba(18, 63, 58, 0.1);
-  --accent: #c68a2c;
-  --accent-soft: rgba(198, 138, 44, 0.12);
+  --bg-page: #f4f7f6;
+  --bg-main: #f4f7f6;
+  --bg-surface: #ffffff;
+  --bg-subtle: #e8efed;
+  --bg-secondary: #e8efed;
+  --bg-elevated: #eef4f2;
+  --text: #0c1917;
+  --text-primary: #0c1917;
+  --text-secondary: #334744;
+  --text-muted: #617572;
+  --border: #dce5e2;
+  --border-color: #dce5e2;
+  --primary: #0f766e;
+  --primary-hover: #0d5c56;
+  --primary-soft: rgba(15, 118, 110, 0.1);
+  --accent: #d97706;
+  --accent-soft: rgba(217, 119, 6, 0.11);
   --alert: #dc2626;
-  --shadow-card: 0 1px 2px rgba(20, 24, 31, 0.04);
-  --shadow-hover: 0 6px 16px -4px rgba(15, 118, 110, 0.14);
+  --shadow-card: none;
+  --shadow-hover: none;
 }
 
 html[data-theme="dark"],
 html.dark {
   color-scheme: dark;
-  --bg-page: #090d14;
-  --bg-main: #090d14;
-  --bg-surface: #111722;
-  --bg-subtle: #192232;
-  --bg-secondary: #192232;
-  --bg-elevated: #151d2b;
-  --text: #f3f5f8;
-  --text-primary: #f3f5f8;
-  --text-secondary: #c4ccda;
-  --text-muted: #8893a7;
-  --border: #232e42;
-  --border-color: #232e42;
+  --bg-page: #070c0d;
+  --bg-main: #070c0d;
+  --bg-surface: #0e1618;
+  --bg-subtle: #152124;
+  --bg-secondary: #152124;
+  --bg-elevated: #111b1e;
+  --text: #eef5f4;
+  --text-primary: #eef5f4;
+  --text-secondary: #b6c7c4;
+  --text-muted: #7d9390;
+  --border: #1d2d31;
+  --border-color: #1d2d31;
   --primary: #14b8a6;
   --primary-hover: #0d9488;
   --primary-soft: rgba(20, 184, 166, 0.14);
   --accent: #f59e0b;
   --accent-soft: rgba(245, 158, 11, 0.15);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-hover: 0 8px 20px -4px rgba(20, 184, 166, 0.18);
+  --shadow-card: none;
+  --shadow-hover: none;
 }
 
 *, *::before, *::after {
@@ -59,41 +59,48 @@ html, body {
   overflow-x: hidden;
   font-family: 'Segoe UI Variable', 'Aptos', 'Trebuchet MS', sans-serif;
   background-color: var(--bg-page);
+  background-image: radial-gradient(ellipse 85% 42% at 50% -8%, rgba(15, 118, 110, 0.08), transparent 72%);
   color: var(--text-primary);
   transition: background-color 0.2s ease, color 0.2s ease;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Crisp Hairline Panels (No Floating Slop) */
+html[data-theme="dark"] body,
+html.dark body {
+  background-image: radial-gradient(ellipse 85% 40% at 50% -8%, rgba(20, 184, 166, 0.12), transparent 72%);
+}
+
+/* Flush Architectural Panels (Zero Floating Shadows) */
 .card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: 10px;
   padding: 1.15rem 1.25rem;
-  box-shadow: var(--shadow-card);
-  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+  box-shadow: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 .card:hover {
-  border-color: color-mix(in srgb, var(--primary) 28%, var(--border-color));
+  border-color: color-mix(in srgb, var(--primary) 38%, var(--border-color));
 }
 
-/* Interactive Tile Cards */
+/* Grounded Interactive Tiles */
 .interactive-tile {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 1.15rem;
   cursor: pointer;
   position: relative;
   overflow: hidden;
-  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  box-shadow: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 .interactive-tile:hover {
-  transform: translateY(-2px);
+  background-color: var(--bg-elevated);
   border-color: var(--primary);
-  box-shadow: var(--shadow-hover);
+  box-shadow: none;
 }
 
 /* Reusable Button System */
@@ -108,11 +115,11 @@ html, body {
   font-weight: 600;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .btn:active {
-  transform: scale(0.98);
+  opacity: 0.92;
 }
 
 .btn-primary {
@@ -122,6 +129,7 @@ html, body {
 }
 .btn-primary:hover {
   background-color: #0d5c56;
+  border-color: #0d5c56;
 }
 
 .btn-accent {
@@ -131,6 +139,7 @@ html, body {
 }
 .btn-accent:hover {
   background-color: #b45309;
+  border-color: #b45309;
 }
 
 .btn-outline {
@@ -164,7 +173,7 @@ html, body {
   background: transparent;
   color: var(--text-secondary);
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .nav-pill:hover {
@@ -175,7 +184,7 @@ html, body {
 .nav-pill.active {
   background-color: var(--primary-soft);
   color: var(--primary);
-  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
 }
 
 /* Grid Helpers */
@@ -511,10 +520,10 @@ html.dark .text-blue-700 { color: #93c5fd; }
 .rounded-2xl { border-radius: 1rem; }
 .rounded-full { border-radius: 9999px; }
 
-.shadow-sm { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); }
-.shadow-md { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.07); }
-.shadow-lg { box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1); }
-.shadow-xl { box-shadow: 0 20px 35px rgba(0, 0, 0, 0.14); }
+.shadow-sm { box-shadow: none; }
+.shadow-md { box-shadow: none; }
+.shadow-lg { box-shadow: 0 2px 8px rgba(12, 25, 23, 0.06); }
+.shadow-xl { box-shadow: 0 4px 14px rgba(12, 25, 23, 0.08); }
 
 button {
   cursor: pointer;
@@ -563,20 +572,20 @@ input:focus, select:focus, textarea:focus {
 
 /* Resident civic-console identity */
 .top-header {
-  box-shadow: 0 1px 0 rgba(18, 63, 58, 0.06);
-  backdrop-filter: blur(12px);
+  box-shadow: none;
+  backdrop-filter: blur(14px);
 }
 
 .top-header-brand-mark {
-  border-radius: 4px !important;
+  border-radius: 8px !important;
 }
 
 .top-header-icon-button {
-  border-radius: 4px !important;
+  border-radius: 8px !important;
 }
 
 .top-header .nav-pill {
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .top-header .nav-pill.active {
@@ -585,22 +594,13 @@ input:focus, select:focus, textarea:focus {
 }
 
 .resident-console {
-  --resident-radius: 4px;
+  --resident-radius: 10px;
 }
 
 .resident-console .card,
 .resident-console .interactive-tile {
   border-radius: var(--resident-radius);
   box-shadow: none;
-}
-
-.resident-console .card {
-  background-image: linear-gradient(
-    90deg,
-    transparent 0,
-    transparent calc(100% - 1px),
-    var(--border-color) calc(100% - 1px)
-  );
 }
 
 .resident-console .card:hover,
@@ -632,7 +632,7 @@ input:focus, select:focus, textarea:focus {
 .resident-console select,
 .resident-console textarea,
 .resident-console .btn {
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .resident-console h3,
@@ -642,28 +642,142 @@ input:focus, select:focus, textarea:focus {
 
 html[data-theme="dark"] .top-header,
 html.dark .top-header {
-  box-shadow: 0 1px 0 rgba(20, 184, 166, 0.08);
+  box-shadow: none;
 }
 
-html[data-theme="dark"] .resident-console .card,
-html.dark .resident-console .card {
-  background-image: none;
+/* Unified Desktop & Mobile Header Navigation */
+.top-header-desktop-nav {
+  display: none;
+}
+
+.top-header-mobile-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.45rem 1rem;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-surface);
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.top-header-mobile-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.top-header-mobile-nav .nav-pill {
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .top-header-desktop-nav {
+    display: flex;
+  }
+
+  .top-header-mobile-nav {
+    display: none;
+  }
 }
 
 @media (max-width: 1023px) {
-  .top-header nav {
-    max-width: 42vw;
+  .top-header-desktop-nav {
+    max-width: 48vw;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 }
 
-@media (max-width: 640px) {
-  .top-header nav {
-    display: none !important;
-  }
+/* Flat Bento Telemetry Strip */
+.telemetry-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+}
 
+@media (max-width: 1023px) {
+  .telemetry-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+}
+
+.bento-stat-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 0.95rem 1.05rem;
+  box-shadow: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.bento-stat-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 38%, var(--border-color));
+}
+
+.bento-icon-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+@keyframes telemetryPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+}
+
+.telemetry-pulse-dot {
+  animation: telemetryPulse 1.8s ease-in-out infinite;
+}
+
+/* Sleek Flat Map Frame (Overrides BengaluruMap inline shadow & corner radius) */
+.resident-map-frame > div {
+  border-radius: 10px !important;
+  border: 1px solid var(--border-color) !important;
+  background-color: var(--bg-surface) !important;
+  box-shadow: none !important;
+}
+
+.resident-map-frame > div > div:first-child {
+  background: linear-gradient(135deg, #123f3a 0%, #0f766e 100%) !important;
+  padding: 0.85rem 1.15rem !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.resident-map-frame > div > div:first-child h3 {
+  font-size: 1rem !important;
+  line-height: 1.35 !important;
+  letter-spacing: -0.01em;
+}
+
+.resident-map-frame > div > div:first-child > div > div:last-child {
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  padding: 0.4rem 0.8rem !important;
+}
+
+.resident-map-frame > div > div:last-child {
+  background-color: var(--bg-surface) !important;
+  border-top: 1px solid var(--border-color) !important;
+}
+
+@media (max-width: 640px) {
   .resident-console {
     padding-left: 0.75rem !important;
     padding-right: 0.75rem !important;
+    padding-bottom: 5.75rem !important;
   }
 
   .resident-console .grid-2,
