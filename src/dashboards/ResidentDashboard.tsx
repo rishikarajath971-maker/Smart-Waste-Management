@@ -434,6 +434,7 @@ export function ResidentDashboard({
               </div>
               <div className="text-xs text-slate-500 mt-0.5">
                 {assignedDriver?.name || user.assignedDriverName || 'No driver linked'}
+                {gpsIsOn && assignedDriver?.gpsWasteType ? ` • Collecting: ${assignedDriver.gpsWasteType}` : ''}
               </div>
             </div>
 
@@ -485,6 +486,7 @@ export function ResidentDashboard({
             driverName={assignedDriver?.name || user.assignedDriverName}
             driverEmail={assignedDriver?.email || user.assignedDriverEmail}
             driverGpsActive={gpsIsOn}
+            driverWasteType={gpsIsOn ? assignedDriver?.gpsWasteType : undefined}
             driverLat={assignedDriver?.gpsLat}
             driverLng={assignedDriver?.gpsLng}
             driverAccuracy={assignedDriver?.gpsAccuracy}

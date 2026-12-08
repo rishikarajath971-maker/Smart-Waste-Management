@@ -1,5 +1,6 @@
 import type {
   UserAccount,
+  DriverWasteType,
   Complaint,
   ServiceBooking,
   NotificationItem,
@@ -289,6 +290,7 @@ export interface LiveGpsBroadcast {
   wardNumber?: string;
   locality?: string;
   gpsActive: boolean;
+  wasteType?: DriverWasteType;
   lat?: number;
   lng?: number;
   accuracy?: number;

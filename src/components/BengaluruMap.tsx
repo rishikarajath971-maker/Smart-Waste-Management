@@ -36,6 +36,7 @@ interface BengaluruMapProps {
   zoom?: number;
   markers?: MapMarkerPoint[];
   driverGpsActive?: boolean;
+  driverWasteType?: string;
   driverIsStationary?: boolean;
   driverName?: string;
   driverEmail?: string;
@@ -129,6 +130,7 @@ export function BengaluruMap({
   center,
   zoom = 14,
   driverGpsActive = false,
+  driverWasteType,
   driverIsStationary = false,
   driverName,
   driverLat,
@@ -324,6 +326,20 @@ export function BengaluruMap({
                       : 'GPS OFFLINE'}
               </span>
               <span className="text-xs text-emerald-200">{areaLabel}</span>
+              {driverGpsActive && driverWasteType && (
+                <span
+                  style={{
+                    backgroundColor: '#fef3c7',
+                    color: '#92400e',
+                    padding: '0.18rem 0.6rem',
+                    borderRadius: '999px',
+                    fontSize: '0.72rem',
+                    fontWeight: 800,
+                  }}
+                >
+                  Collecting: {driverWasteType}
+                </span>
+              )}
               <select
                 aria-label="Select Locality or BBMP Ward"
                 value={wardInfo ? selectedWard : ''}
@@ -522,6 +538,9 @@ export function BengaluruMap({
                       {driverName || 'Assigned Driver'}
                       {vehicleNumber ? ` • ${vehicleNumber}` : ''}
                     </p>
+                    {driverWasteType && (
+                      <p className="text-emerald-700 font-semibold">Collecting: {driverWasteType}</p>
+                    )}
                     <p className="text-slate-600">
                       {driverPos[0].toFixed(5)}, {driverPos[1].toFixed(5)}
                     </p>
@@ -613,6 +632,11 @@ export function BengaluruMap({
               {driverName && (
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 inline-flex items-center gap-1">
                   <ShieldCheck className="w-3 h-3" /> Assigned Driver
+                </span>
+              )}
+              {driverGpsActive && driverWasteType && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                  {driverWasteType}
                 </span>
               )}
             </div>
