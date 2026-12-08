@@ -28,6 +28,7 @@ const KEYS = {
   THEME: 'blr_waste_theme',
   LIVE_GPS_PREFIX: 'blr_live_gps_',
   DEMO_CLEARED_FLAG: 'blr_demo_and_logins_cleared_v3',
+  MADHUSHREE_CLEARED_FLAG: 'blr_madhushree_test_cleared_v2',
   DEMO_SEEDED_FLAG: 'blr_demo_data_seeded_v4',
   DEMO_PROFILE_FIELDS_FLAG: 'blr_demo_profile_fields_v1',
 };
@@ -35,6 +36,94 @@ const KEYS = {
 const DEMO_COMPLAINT_IDS = new Set(['CMP-1001']);
 const DEMO_BOOKING_IDS = new Set(['PKP-2001']);
 const DEMO_NOTIFICATION_IDS = new Set(['n-1', 'n-2']);
+
+function purgeMadhushreeTestAccountsOnce(): void {
+  if (typeof localStorage === 'undefined') return;
+  if (localStorage.getItem(KEYS.MADHUSHREE_CLEARED_FLAG) === 'true') return;
+
+  const isMadhushreeEmail = (email?: string) =>
+    Boolean(email?.trim().toLowerCase().startsWith('madhushree'));
+
+  try {
+    const rawUsers = localStorage.getItem(KEYS.USERS);
+    if (rawUsers) {
+      const parsed = JSON.parse(rawUsers) as UserAccount[];
+      const removedIds = parsed
+        .filter((u) => isMadhushreeEmail(u.email))
+        .map((u) => u.id);
+      const kept = parsed.filter((u) => !isMadhushreeEmail(u.email));
+      const keptIds = new Set(kept.map((u) => u.id));
+      localStorage.setItem(KEYS.USERS, JSON.stringify(kept));
+
+      removedIds.forEach((id) => localStorage.removeItem(`${KEYS.LIVE_GPS_PREFIX}${id}`));
+
+      const rawDeviceIds = localStorage.getItem(KEYS.DEVICE_ACCOUNTS);
+      if (rawDeviceIds) {
+        const deviceIds = JSON.parse(rawDeviceIds) as string[];
+        localStorage.setItem(
+          KEYS.DEVICE_ACCOUNTS,
+          JSON.stringify(deviceIds.filter((id) => keptIds.has(id)))
+        );
+      }
+
+      const activeId = localStorage.getItem(KEYS.ACTIVE_USER_ID);
+      if (activeId && !keptIds.has(activeId)) {
+        localStorage.removeItem(KEYS.ACTIVE_USER_ID);
+      }
+
+      const defaultId = localStorage.getItem(KEYS.DEFAULT_USER_ID);
+      if (defaultId && !keptIds.has(defaultId)) {
+        localStorage.removeItem(KEYS.DEFAULT_USER_ID);
+      }
+    }
+
+    const rawComplaints = localStorage.getItem(KEYS.COMPLAINTS);
+    if (rawComplaints) {
+      const parsed = JSON.parse(rawComplaints) as Complaint[];
+      localStorage.setItem(
+        KEYS.COMPLAINTS,
+        JSON.stringify(
+          parsed.filter(
+            (c) => !isMadhushreeEmail(c.authorEmail) && !isMadhushreeEmail(c.assignedToEmail)
+          )
+        )
+      );
+    }
+
+    const rawBookings = localStorage.getItem(KEYS.BOOKINGS);
+    if (rawBookings) {
+      const parsed = JSON.parse(rawBookings) as ServiceBooking[];
+      localStorage.setItem(
+        KEYS.BOOKINGS,
+        JSON.stringify(parsed.filter((b) => !isMadhushreeEmail(b.residentEmail)))
+      );
+    }
+
+    const rawNotifications = localStorage.getItem(KEYS.NOTIFICATIONS);
+    if (rawNotifications) {
+      const parsed = JSON.parse(rawNotifications) as NotificationItem[];
+      localStorage.setItem(
+        KEYS.NOTIFICATIONS,
+        JSON.stringify(parsed.filter((n) => !isMadhushreeEmail(n.userEmail)))
+      );
+    }
+
+    const rawTickets = localStorage.getItem(KEYS.TICKETS);
+    if (rawTickets) {
+      const parsed = JSON.parse(rawTickets) as ScoreTicket[];
+      localStorage.setItem(
+        KEYS.TICKETS,
+        JSON.stringify(parsed.filter((t) => !isMadhushreeEmail(t.staffEmail)))
+      );
+    }
+  } catch {
+    // Ignore malformed localStorage entries
+  }
+
+  localStorage.setItem(KEYS.MADHUSHREE_CLEARED_FLAG, 'true');
+}
+
+purgeMadhushreeTestAccountsOnce();
 
 function purgeDemoDataOnce(): void {
   if (typeof localStorage === 'undefined') return;

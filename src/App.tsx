@@ -8,6 +8,12 @@ import type {
   PlatformRules,
 } from './types';
 import { db, gpsSync } from './utils/storage';
+import { insertComplaint, fetchComplaints, updateComplaint } from './utils/complaintsApi';
+import { insertBooking, fetchBookings, updateBooking } from './utils/bookingsApi';
+import { updateUserProfile, fetchUserProfiles } from './utils/usersApi';
+import { insertTicket, fetchTickets, updateTicket } from './utils/ticketsApi';
+import { insertNotification, fetchNotifications, markNotificationRead } from './utils/notificationsApi';
+import { fetchRules, saveRules } from './utils/rulesApi';
 import { AuthScreen } from './AuthScreen';
 import { TopHeader } from './components/TopHeader';
 import { AccountModal } from './components/AccountModal';
@@ -100,12 +106,76 @@ export function App() {
   }, [defaultUserId]);
 
   useEffect(() => {
-    db.saveComplaints(complaints);
-  }, [complaints]);
+  fetchComplaints().then((remote) => {
+    if (remote.length === 0) return;
+    setComplaints((local) => {
+      const remoteIds = new Set(remote.map((r) => r.id));
+      const localOnly = local.filter((c) => !remoteIds.has(c.id));
+      return [...remote, ...localOnly];
+    });
+  });
+}, []);
 
   useEffect(() => {
     db.saveBookings(bookings);
   }, [bookings]);
+  useEffect(() => {
+  fetchBookings().then((remote) => {
+    if (remote.length === 0) return;
+    setBookings((local) => {
+      const remoteIds = new Set(remote.map((r) => r.id));
+      const localOnly = local.filter((b) => !remoteIds.has(b.id));
+      return [...remote, ...localOnly];
+    });
+  });
+}, []);
+
+useEffect(() => {
+  if (!activeUserId) return;
+  fetchUserProfiles().then((remote) => {
+    if (remote.length === 0) return;
+    setUsers((local) => {
+      const remoteIds = new Set(remote.map((r) => r.id));
+      const localOnly = local.filter((u) => !remoteIds.has(u.id));
+      const merged = remote.map((r) => {
+        const l = local.find((u) => u.id === r.id);
+        return l ? { ...r, password: l.password } : r;
+      });
+      return [...merged, ...localOnly];
+    });
+  });
+}, [activeUserId]);
+
+useEffect(() => {
+  if (!activeUserId) return;
+  fetchTickets().then((remote) => {
+    if (remote.length === 0) return;
+    setTickets((local) => {
+      const remoteIds = new Set(remote.map((r) => r.id));
+      const localOnly = local.filter((t) => !remoteIds.has(t.id));
+      return [...remote, ...localOnly];
+    });
+  });
+}, [activeUserId]);
+
+useEffect(() => {
+  if (!activeUserId) return;
+  fetchNotifications().then((remote) => {
+    if (remote.length === 0) return;
+    setNotifications((local) => {
+      const remoteIds = new Set(remote.map((r) => r.id));
+      const localOnly = local.filter((n) => !remoteIds.has(n.id));
+      return [...remote, ...localOnly];
+    });
+  });
+}, [activeUserId]);
+
+useEffect(() => {
+  if (!activeUserId) return;
+  fetchRules().then((remote) => {
+    if (remote) setRules(remote);
+  });
+}, [activeUserId]);
 
   useEffect(() => {
     db.saveNotifications(notifications);
@@ -120,19 +190,21 @@ export function App() {
   }, [rules]);
 
   const addNotification = (n: Omit<NotificationItem, 'id' | 'createdAt' | 'read'>) => {
-    const item: NotificationItem = {
-      ...n,
-      id: 'n-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-      createdAt: new Date().toLocaleString(),
-      read: false,
-    };
-    setNotifications((prev) => [item, ...prev]);
+  const item: NotificationItem = {
+    ...n,
+    id: 'n-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+    createdAt: new Date().toLocaleString(),
+    read: false,
   };
+  setNotifications((prev) => [item, ...prev]);
+  void insertNotification(item);
+};
 
   const activeUser = users.find((u) => u.id === activeUserId) || null;
 
-  const handleLoginSuccess = (loggedIn: UserAccount) => {
-    setDeviceAccountIds((prev) => (prev.includes(loggedIn.id) ? prev : [...prev, loggedIn.id]));
+const handleLoginSuccess = (loggedIn: UserAccount) => {
+  setUsers((prev) => (prev.some((u) => u.id === loggedIn.id) ? prev : [...prev, loggedIn]));
+  setDeviceAccountIds((prev) => (prev.includes(loggedIn.id) ? prev : [...prev, loggedIn.id]));
     setActiveUserId(loggedIn.id);
     if (!defaultUserId) setDefaultUserId(loggedIn.id);
     setShowAccountModal(false);
@@ -168,24 +240,28 @@ export function App() {
   };
 
   const handleUpdateProfile = (updated: UserAccount) => {
-    setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-    addNotification({
-      userEmail: updated.email,
-      type: 'password_reset',
-      message: 'Profile details updated after Email OTP verification.',
-    });
-  };
+  setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+  void updateUserProfile(updated);
+  addNotification({
+    userEmail: updated.email,
+    type: 'password_reset',
+    message: 'Profile details updated after Email OTP verification.',
+  });
+};
 
-  const handleUpdateResidentLocation = (updated: UserAccount) => {
-    setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-  };
+const handleUpdateResidentLocation = (updated: UserAccount) => {
+  setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+  void updateUserProfile(updated);
+};
 
   const handleAddComplaint = (c: Complaint) => {
-    setComplaints((prev) => [c, ...prev]);
-  };
+  setComplaints((prev) => [c, ...prev]);
+  void insertComplaint(c).then((ok) => console.log('Saved to Supabase?', ok));
+};
 
   const handleReplyAndResolve = (complaintId: string, reply: string, resolve: boolean) => {
-    const target = complaints.find((c) => c.id === complaintId);
+  const target = complaints.find((c) => c.id === complaintId);
+  void updateComplaint(complaintId, { staffReply: reply, status: resolve ? 'Resolved' : 'Assigned' });
     setComplaints((prev) =>
       prev.map((c) =>
         c.id === complaintId
@@ -203,6 +279,7 @@ export function App() {
   };
 
   const handleAssignComplaint = (complaintId: string, staffEmail: string) => {
+  void updateComplaint(complaintId, { assignedToEmail: staffEmail, status: 'Assigned' });
     setComplaints((prev) =>
       prev.map((c) =>
         c.id === complaintId ? { ...c, assignedToEmail: staffEmail, status: 'Assigned' } : c
@@ -211,20 +288,24 @@ export function App() {
   };
 
   const handleAddBooking = (b: ServiceBooking) => {
-    setBookings((prev) => [b, ...prev]);
-  };
+  setBookings((prev) => [b, ...prev]);
+  void insertBooking(b);
+};
 
-  const handleCancelBooking = (id: string) => {
-    setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status: 'Cancelled' } : b)));
-  };
+const handleCancelBooking = (id: string) => {
+  setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status: 'Cancelled' } : b)));
+  void updateBooking(id, { status: 'Cancelled' });
+};
 
-  const handlePayBooking = (id: string) => {
-    setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, paymentStatus: 'Paid' } : b)));
-  };
+const handlePayBooking = (id: string) => {
+  setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, paymentStatus: 'Paid' } : b)));
+  void updateBooking(id, { paymentStatus: 'Paid' });
+};
 
-  const handleConfirmSlot = (bookingId: string, chosenSlot: string) => {
-    const target = bookings.find((b) => b.id === bookingId);
-    setBookings((prev) =>
+const handleConfirmSlot = (bookingId: string, chosenSlot: string) => {
+  const target = bookings.find((b) => b.id === bookingId);
+  void updateBooking(bookingId, { confirmedSlot: chosenSlot, status: 'Confirmed' });
+  setBookings((prev) =>
       prev.map((b) =>
         b.id === bookingId ? { ...b, confirmedSlot: chosenSlot, status: 'Confirmed' } : b
       )
@@ -238,9 +319,10 @@ export function App() {
     }
   };
 
-  const handleIssuePriorNotice = (bookingId: string, notice: string) => {
-    const target = bookings.find((b) => b.id === bookingId);
-    setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, priorNotice: notice } : b)));
+const handleIssuePriorNotice = (bookingId: string, notice: string) => {
+  const target = bookings.find((b) => b.id === bookingId);
+  void updateBooking(bookingId, { priorNotice: notice });
+  setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, priorNotice: notice } : b)));
     if (target) {
       addNotification({
         userEmail: target.residentEmail,
@@ -331,35 +413,56 @@ export function App() {
   };
 
   const handleGradeResident = (residentEmail: string, score: number) => {
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.email !== residentEmail || u.role !== 'resident') return u;
-        const count = u.gradeCount || 1;
-        const current = u.civicGrade ?? 4.5;
-        const nextGrade = (current * count + score) / (count + 1);
-        return { ...u, civicGrade: nextGrade, gradeCount: count + 1 };
-      })
-    );
-    addNotification({
-      userEmail: residentEmail,
-      type: 'civic_warning',
-      message: `Civic segregation & conduct rating (${score}/5) recorded for your account.`,
-    });
-  };
+  const target = users.find((u) => u.email === residentEmail && u.role === 'resident');
+  if (target) {
+    const count = target.gradeCount || 1;
+    const current = target.civicGrade ?? 4.5;
+    const nextGrade = (current * count + score) / (count + 1);
+    void updateUserProfile({ ...target, civicGrade: nextGrade, gradeCount: count + 1 });
+  }
+  setUsers((prev) =>
+    prev.map((u) => {
+      if (u.email !== residentEmail || u.role !== 'resident') return u;
+      const count = u.gradeCount || 1;
+      const current = u.civicGrade ?? 4.5;
+      const nextGrade = (current * count + score) / (count + 1);
+      return { ...u, civicGrade: nextGrade, gradeCount: count + 1 };
+    })
+  );
+  addNotification({
+    userEmail: residentEmail,
+    type: 'civic_warning',
+    message: `Civic segregation & conduct rating (${score}/5) recorded for your account.`,
+  });
+};
 
   const handleApproveUser = (userId: string, approved: boolean) => {
-    setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, approved } : u)));
-  };
+  setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, approved } : u)));
+  const target = users.find((u) => u.id === userId);
+  if (target) void updateUserProfile({ ...target, approved });
+};
 
-  const handleRaiseScoreTicket = (ticket: ScoreTicket) => {
-    setTickets((prev) => [ticket, ...prev]);
-  };
+const handleRaiseScoreTicket = (ticket: ScoreTicket) => {
+  setTickets((prev) => [ticket, ...prev]);
+  void insertTicket(ticket);
+};
 
-  const handleAuditTicket = (ticketId: string, finalScore: number) => {
-    setTickets((prev) =>
-      prev.map((t) => (t.id === ticketId ? { ...t, status: 'Audited', finalScore } : t))
-    );
-  };
+const handleAuditTicket = (ticketId: string, finalScore: number) => {
+  setTickets((prev) =>
+    prev.map((t) => (t.id === ticketId ? { ...t, status: 'Audited', finalScore } : t))
+  );
+  void updateTicket(ticketId, { status: 'Audited', finalScore });
+};
+
+const handleMarkNotificationRead = (id: string) => {
+  setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  void markNotificationRead(id);
+};
+
+const handleUpdateRules = (updatedRules: PlatformRules) => {
+  setRules(updatedRules);
+  void saveRules(updatedRules);
+};
 
   if (!activeUser) {
     return (
@@ -380,9 +483,7 @@ export function App() {
         theme={theme}
         notifications={notifications}
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-        onMarkRead={(id) =>
-          setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
-        }
+        onMarkRead={handleMarkNotificationRead}
         onOpenAccountModal={() => setShowAccountModal(true)}
         onLogout={handleLogout}
       />
@@ -464,7 +565,7 @@ export function App() {
           rules={rules}
           theme={theme}
           onApproveUser={handleApproveUser}
-          onUpdateRules={(updatedRules) => setRules(updatedRules)}
+          onUpdateRules={handleUpdateRules}
           onUpdateProfile={handleUpdateProfile}
           onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
           onOpenAccountModal={() => setShowAccountModal(true)}
