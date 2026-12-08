@@ -13,6 +13,7 @@ import { insertBooking, fetchBookings, updateBooking } from './utils/bookingsApi
 import { updateUserProfile, fetchUserProfiles } from './utils/usersApi';
 import { insertTicket, fetchTickets, updateTicket } from './utils/ticketsApi';
 import { insertNotification, fetchNotifications, markNotificationRead } from './utils/notificationsApi';
+import { fetchRules, saveRules } from './utils/rulesApi';
 import { AuthScreen } from './AuthScreen';
 import { TopHeader } from './components/TopHeader';
 import { AccountModal } from './components/AccountModal';
@@ -166,6 +167,13 @@ useEffect(() => {
       const localOnly = local.filter((n) => !remoteIds.has(n.id));
       return [...remote, ...localOnly];
     });
+  });
+}, [activeUserId]);
+
+useEffect(() => {
+  if (!activeUserId) return;
+  fetchRules().then((remote) => {
+    if (remote) setRules(remote);
   });
 }, [activeUserId]);
 
@@ -451,6 +459,11 @@ const handleMarkNotificationRead = (id: string) => {
   void markNotificationRead(id);
 };
 
+const handleUpdateRules = (updatedRules: PlatformRules) => {
+  setRules(updatedRules);
+  void saveRules(updatedRules);
+};
+
   if (!activeUser) {
     return (
       <AuthScreen
@@ -552,7 +565,7 @@ const handleMarkNotificationRead = (id: string) => {
           rules={rules}
           theme={theme}
           onApproveUser={handleApproveUser}
-          onUpdateRules={(updatedRules) => setRules(updatedRules)}
+          onUpdateRules={handleUpdateRules}
           onUpdateProfile={handleUpdateProfile}
           onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
           onOpenAccountModal={() => setShowAccountModal(true)}
