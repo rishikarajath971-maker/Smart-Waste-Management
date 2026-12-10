@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type {
   UserAccount,
+  DriverWasteType,
   Complaint,
   PlatformRules,
 } from '../types';
@@ -10,13 +11,21 @@ import { OtpModal } from '../components/OtpModal';
 import { BengaluruMap } from '../components/BengaluruMap';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 
+const DRIVER_WASTE_TYPES: DriverWasteType[] = [
+  'Wet Waste',
+  'Dry Waste',
+  'Sanitary Waste',
+  'All',
+];
+
 interface DriverDashboardProps {
   user: UserAccount;
   allUsers: UserAccount[];
   complaints: Complaint[];
   rules: PlatformRules;
   theme: 'light' | 'dark';
-  onToggleDriverGps: (active: boolean) => void;
+  onToggleDriverGps: (active: boolean, wasteType?: DriverWasteType) => void;
+  onUpdateDriverWasteType: (wasteType: DriverWasteType) => void;
   onUpdateDriverLocation: (lat: number, lng: number, accuracy?: number) => void;
   onGradeResident: (residentEmail: string, score: number) => void;
   onAddComplaint: (c: Complaint) => void;
@@ -35,6 +44,7 @@ export function DriverDashboard({
   rules,
   theme,
   onToggleDriverGps,
+  onUpdateDriverWasteType,
   onUpdateDriverLocation,
   onGradeResident,
   onAddComplaint,
@@ -44,6 +54,9 @@ export function DriverDashboard({
 }: DriverDashboardProps) {
   const [page, setPage] = useState<DriverPage>('gps');
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const [selectedWasteType, setSelectedWasteType] = useState<DriverWasteType>(
+    user.gpsWasteType || 'Wet Waste'
+  );
 
   useEffect(() => {
     const handleDrawerNav = (e: Event) => {
@@ -91,7 +104,7 @@ export function DriverDashboard({
       return;
     }
     setGpsError(null);
-    onToggleDriverGps(true);
+    onToggleDriverGps(true, selectedWasteType);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setGpsError(null);
@@ -150,8 +163,27 @@ export function DriverDashboard({
               Live Truck GPS Control ({user.assignedWard || user.address || 'Ward 151'})
             </h3>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-              Turn live GPS tracking ON when starting waste collection in your locality so residents can see the vehicle&apos;s real-time location on the map. Turn it OFF when your shift ends.
+              Select the waste type you are collecting and turn live GPS tracking ON so residents can see both your vehicle&apos;s real-time location and the waste type on the map.
             </p>
+            <div style={{ marginTop: '0.85rem', maxWidth: '340px' }}>
+              <label>Waste Type Being Collected</label>
+              <select
+                value={user.gpsActive ? user.gpsWasteType || selectedWasteType : selectedWasteType}
+                onChange={(e) => {
+                  const nextType = e.target.value as DriverWasteType;
+                  setSelectedWasteType(nextType);
+                  if (user.gpsActive) {
+                    onUpdateDriverWasteType(nextType);
+                  }
+                }}
+              >
+                {DRIVER_WASTE_TYPES.map((wt) => (
+                  <option key={wt} value={wt}>
+                    {wt}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginTop: '1rem' }}>
               <button
                 type="button"
@@ -162,7 +194,7 @@ export function DriverDashboard({
                 {user.gpsActive ? 'Turn Live GPS OFF' : 'Turn Live GPS ON'}
               </button>
               <span style={{ fontWeight: 700 }}>
-                Current Status: {user.gpsActive ? 'GPS ACTIVE (Broadcasting Live)' : 'GPS OFF'}
+                Current Status: {user.gpsActive ? `GPS ACTIVE (${user.gpsWasteType || selectedWasteType})` : 'GPS OFF'}
               </span>
             </div>
             {user.gpsActive && typeof user.gpsLat === 'number' && typeof user.gpsLng === 'number' && (
@@ -182,6 +214,7 @@ export function DriverDashboard({
             wardNumber={user.assignedWard || '151'}
             address={user.address}
             driverGpsActive={Boolean(user.gpsActive)}
+            driverWasteType={user.gpsActive ? user.gpsWasteType || selectedWasteType : undefined}
             driverIsStationary={false}
             driverName={user.name}
             driverLat={user.gpsLat}

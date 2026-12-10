@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import type {
   UserAccount,
+  DriverWasteType,
   NotificationItem,
   Complaint,
   ServiceBooking,
@@ -74,6 +75,7 @@ export function App() {
             ? {
                 ...u,
                 gpsActive: payload.gpsActive,
+                gpsWasteType: payload.gpsActive ? payload.wasteType : undefined,
                 gpsLat: payload.gpsActive ? payload.lat : undefined,
                 gpsLng: payload.gpsActive ? payload.lng : undefined,
                 gpsAccuracy: payload.gpsActive ? payload.accuracy : undefined,
@@ -332,15 +334,17 @@ const handleIssuePriorNotice = (bookingId: string, notice: string) => {
     }
   };
 
-  // Every driver broadcasts real device GPS when ON and cleanly clears when OFF
-  const handleToggleDriverGps = (active: boolean) => {
+  // Every driver broadcasts real device GPS + selected waste type when ON and cleanly clears when OFF
+  const handleToggleDriverGps = (active: boolean, wasteType?: DriverWasteType) => {
     if (!activeUser) return;
+    const selectedWasteType = active ? wasteType || activeUser.gpsWasteType || 'Wet Waste' : undefined;
     setUsers((prev) =>
       prev.map((u) =>
         u.id === activeUser.id
           ? {
               ...u,
               gpsActive: active,
+              gpsWasteType: selectedWasteType,
               ...(active
                 ? {}
                 : {
@@ -359,6 +363,7 @@ const handleIssuePriorNotice = (bookingId: string, notice: string) => {
       wardNumber: activeUser.assignedWard,
       locality: activeUser.address,
       gpsActive: active,
+      wasteType: selectedWasteType,
       lat: active ? activeUser.gpsLat : undefined,
       lng: active ? activeUser.gpsLng : undefined,
       accuracy: active ? activeUser.gpsAccuracy : undefined,
@@ -376,8 +381,29 @@ const handleIssuePriorNotice = (bookingId: string, notice: string) => {
         addNotification({
           userEmail: r.email,
           type: 'gps_on',
-          message: `Driver ${activeUser.name} turned Live GPS ON for Ward ${activeUser.assignedWard || r.wardNumber || '151'}.`,
+          message: `Driver ${activeUser.name} turned Live GPS ON for Ward ${activeUser.assignedWard || r.wardNumber || '151'} — Collecting: ${selectedWasteType}.`,
         });
+      });
+    }
+  };
+
+  const handleUpdateDriverWasteType = (wasteType: DriverWasteType) => {
+    if (!activeUser) return;
+    setUsers((prev) =>
+      prev.map((u) => (u.id === activeUser.id ? { ...u, gpsWasteType: wasteType } : u))
+    );
+    if (activeUser.gpsActive) {
+      gpsSync.broadcast({
+        driverId: activeUser.id,
+        driverEmail: activeUser.email,
+        wardNumber: activeUser.assignedWard,
+        locality: activeUser.address,
+        gpsActive: true,
+        wasteType,
+        lat: activeUser.gpsLat,
+        lng: activeUser.gpsLng,
+        accuracy: activeUser.gpsAccuracy,
+        updatedAt: activeUser.gpsUpdatedAt,
       });
     }
   };
@@ -405,6 +431,7 @@ const handleIssuePriorNotice = (bookingId: string, notice: string) => {
       wardNumber: activeUser.assignedWard,
       locality: activeUser.address,
       gpsActive: true,
+      wasteType: activeUser.gpsWasteType || 'Wet Waste',
       lat,
       lng,
       accuracy,
@@ -547,6 +574,7 @@ const handleUpdateRules = (updatedRules: PlatformRules) => {
           rules={rules}
           theme={theme}
           onToggleDriverGps={handleToggleDriverGps}
+          onUpdateDriverWasteType={handleUpdateDriverWasteType}
           onUpdateDriverLocation={handleUpdateDriverLocation}
           onGradeResident={handleGradeResident}
           onAddComplaint={handleAddComplaint}

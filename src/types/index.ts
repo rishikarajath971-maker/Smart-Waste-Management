@@ -6,6 +6,12 @@ export type UserRole =
   | 'admin'
   | 'partner';
 
+export type DriverWasteType =
+  | 'Wet Waste'
+  | 'Dry Waste'
+  | 'Sanitary Waste'
+  | 'All';
+
 export interface UserAccount {
   id: string;
   accountNumber: string;
@@ -21,6 +27,7 @@ export interface UserAccount {
   assignedDriverEmail?: string;
   assignedWard?: string;
   gpsActive?: boolean;
+  gpsWasteType?: DriverWasteType;
   gpsLat?: number;
   gpsLng?: number;
   gpsAccuracy?: number;
