@@ -20,6 +20,9 @@ import {
   CheckCircle,
   CreditCard,
   Award,
+  Radio,
+  MapPin,
+  ClipboardList,
 } from 'lucide-react';
 
 interface ResidentDashboardProps {
@@ -416,8 +419,13 @@ export function ResidentDashboard({
     );
   };
 
+  const civicGradeValue = Math.min(5, Math.max(0, user.civicGrade ?? 4.5));
+  const civicGradePct = Math.round((civicGradeValue / 5) * 100);
+  const openComplaintsCount = myComplaints.filter((c) => c.status !== 'Resolved').length;
+  const activePickupsCount = myBookings.filter((b) => b.status !== 'Cancelled').length;
+
   return (
-    <div className="resident-console max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" style={{ paddingTop: '1.25rem', paddingBottom: '2rem' }}>
+    <div className="resident-console max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" style={{ paddingTop: '1.25rem', paddingBottom: '5.5rem' }}>
       {loadingTab ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <SkeletonBox height="260px" />
@@ -425,48 +433,145 @@ export function ResidentDashboard({
         </div>
       ) : tab === 'home' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {/* 4-Card Live Civic Telemetry Strip */}
-          <div className="grid-4">
-            <div className="card" style={{ borderLeft: `4px solid ${gpsIsOn ? '#0f766e' : '#d97706'}` }}>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Fleet Telemetry</div>
-              <div className="text-lg font-extrabold mt-1" style={{ color: gpsIsOn ? 'var(--primary)' : 'var(--accent)' }}>
-                {gpsIsOn ? 'LIVE ON ROUTE' : 'STANDBY / OFF'}
+          {/* 4-Card Flat Bento Telemetry Strip */}
+          <div className="telemetry-bento-grid">
+            <div className="bento-stat-card">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Fleet Telemetry
+                </div>
+                <span
+                  className="bento-icon-badge"
+                  style={{
+                    backgroundColor: gpsIsOn ? 'var(--primary-soft)' : 'var(--accent-soft)',
+                    color: gpsIsOn ? 'var(--primary)' : 'var(--accent)',
+                  }}
+                >
+                  <Radio size={15} />
+                </span>
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">
+              <div
+                className="text-lg font-extrabold mt-2 flex items-center gap-2"
+                style={{
+                  color: gpsIsOn ? 'var(--primary)' : 'var(--accent)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                <span
+                  className={gpsIsOn ? 'telemetry-pulse-dot' : ''}
+                  style={{
+                    width: '8px',
+                    height: '8px',
+                    borderRadius: '999px',
+                    backgroundColor: gpsIsOn ? 'var(--primary)' : 'var(--accent)',
+                    flexShrink: 0,
+                  }}
+                />
+                <span>{gpsIsOn ? 'LIVE ON ROUTE' : 'STANDBY / OFF'}</span>
+              </div>
+              <div className="text-xs text-slate-500 mt-1 truncate">
                 {assignedDriver?.name || user.assignedDriverName || 'No driver linked'}
                 {gpsIsOn && assignedDriver?.gpsWasteType ? ` • Collecting: ${assignedDriver.gpsWasteType}` : ''}
               </div>
             </div>
 
-            <div className="card" style={{ borderLeft: '4px solid #0f766e' }}>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Assigned Zone</div>
-              <div className="text-lg font-extrabold mt-1">
+            <div className="bento-stat-card">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Assigned Zone
+                </div>
+                <span
+                  className="bento-icon-badge"
+                  style={{
+                    backgroundColor: 'var(--primary-soft)',
+                    color: 'var(--primary)',
+                  }}
+                >
+                  <MapPin size={15} />
+                </span>
+              </div>
+              <div
+                className="text-lg font-extrabold mt-2"
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
                 Ward {user.wardNumber || '151'}
               </div>
-              <div className="text-xs text-slate-500 mt-0.5" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div className="text-xs text-slate-500 mt-1 truncate">
                 {user.address || 'Bengaluru'}
               </div>
             </div>
 
-            <div className="card" style={{ borderLeft: '4px solid #d97706' }}>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Civic Segregation Score</div>
-              <div className="text-lg font-extrabold mt-1">
-                {(user.civicGrade ?? 4.5).toFixed(1)} <span className="text-xs font-semibold text-slate-500">/ 5.0</span>
+            <div className="bento-stat-card">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Civic Segregation
+                </div>
+                <span
+                  className="bento-icon-badge"
+                  style={{
+                    backgroundColor: 'var(--accent-soft)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <Award size={15} />
+                </span>
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">Verified household rating</div>
+              <div
+                className="text-lg font-extrabold mt-2"
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {civicGradeValue.toFixed(1)}{' '}
+                <span className="text-xs font-semibold text-slate-500">/ 5.0</span>
+              </div>
+              <div
+                style={{
+                  marginTop: '0.45rem',
+                  height: '4px',
+                  width: '100%',
+                  borderRadius: '999px',
+                  backgroundColor: 'var(--bg-subtle)',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${civicGradePct}%`,
+                    height: '100%',
+                    borderRadius: '999px',
+                    backgroundColor: 'var(--accent)',
+                  }}
+                />
+              </div>
+              <div className="text-xs text-slate-500 mt-1.5">Verified household rating</div>
             </div>
 
-            <div className="card" style={{ borderLeft: '4px solid #2563eb' }}>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active Activity</div>
-              <div className="text-lg font-extrabold mt-1">
-                {myComplaints.filter((c) => c.status !== 'Resolved').length} Open • {myBookings.filter((b) => b.status !== 'Cancelled').length} Pickups
+            <div className="bento-stat-card">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Active Activity
+                </div>
+                <span
+                  className="bento-icon-badge"
+                  style={{
+                    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                    color: '#2563eb',
+                  }}
+                >
+                  <ClipboardList size={15} />
+                </span>
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">Complaints & service orders</div>
+              <div
+                className="text-lg font-extrabold mt-2"
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {openComplaintsCount} Open • {activePickupsCount} Pickups
+              </div>
+              <div className="text-xs text-slate-500 mt-1">Complaints &amp; service orders</div>
             </div>
           </div>
 
           {!assignedDriver && (
-            <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', borderLeft: '4px solid var(--accent)' }}>
+            <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', borderLeft: '3px solid var(--accent)' }}>
               <div style={{ fontSize: '0.86rem' }}>
                 {!user.assignedDriverEmail && !user.assignedDriverName ? (
                   <>No driver linked yet. Enter your <strong>Assigned Driver Email / Name</strong> in Settings to track only your driver.</>
@@ -480,24 +585,26 @@ export function ResidentDashboard({
             </div>
           )}
 
-          <BengaluruMap
-            wardNumber={user.wardNumber}
-            address={user.address}
-            driverName={assignedDriver?.name || user.assignedDriverName}
-            driverEmail={assignedDriver?.email || user.assignedDriverEmail}
-            driverGpsActive={gpsIsOn}
-            driverWasteType={gpsIsOn ? assignedDriver?.gpsWasteType : undefined}
-            driverLat={assignedDriver?.gpsLat}
-            driverLng={assignedDriver?.gpsLng}
-            driverAccuracy={assignedDriver?.gpsAccuracy}
-            driverUpdatedAt={assignedDriver?.gpsUpdatedAt}
-            vehicleNumber={assignedDriver?.vehicleNumber}
-            driverIsStationary={false}
-            residentHomeLat={user.residentLat}
-            residentHomeLng={user.residentLng}
-            allowMyGps={false}
-            heightClass="h-96"
-          />
+          <div className="resident-map-frame">
+            <BengaluruMap
+              wardNumber={user.wardNumber}
+              address={user.address}
+              driverName={assignedDriver?.name || user.assignedDriverName}
+              driverEmail={assignedDriver?.email || user.assignedDriverEmail}
+              driverGpsActive={gpsIsOn}
+              driverWasteType={gpsIsOn ? assignedDriver?.gpsWasteType : undefined}
+              driverLat={assignedDriver?.gpsLat}
+              driverLng={assignedDriver?.gpsLng}
+              driverAccuracy={assignedDriver?.gpsAccuracy}
+              driverUpdatedAt={assignedDriver?.gpsUpdatedAt}
+              vehicleNumber={assignedDriver?.vehicleNumber}
+              driverIsStationary={false}
+              residentHomeLat={user.residentLat}
+              residentHomeLng={user.residentLng}
+              allowMyGps={false}
+              heightClass="h-96"
+            />
+          </div>
 
           <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
             <div>
