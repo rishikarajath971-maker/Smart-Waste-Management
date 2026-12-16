@@ -92,7 +92,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    db.saveUsers(users);
+    const timer = window.setTimeout(() => {
+      db.saveUsers(users);
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [users]);
 
   useEffect(() => {
@@ -108,76 +111,72 @@ export function App() {
   }, [defaultUserId]);
 
   useEffect(() => {
-  fetchComplaints().then((remote) => {
-    if (remote.length === 0) return;
-    setComplaints((local) => {
-      const remoteIds = new Set(remote.map((r) => r.id));
-      const localOnly = local.filter((c) => !remoteIds.has(c.id));
-      return [...remote, ...localOnly];
-    });
-  });
-}, []);
-
-  useEffect(() => {
     db.saveBookings(bookings);
   }, [bookings]);
+
   useEffect(() => {
-  fetchBookings().then((remote) => {
-    if (remote.length === 0) return;
-    setBookings((local) => {
-      const remoteIds = new Set(remote.map((r) => r.id));
-      const localOnly = local.filter((b) => !remoteIds.has(b.id));
-      return [...remote, ...localOnly];
-    });
-  });
-}, []);
+    if (!activeUserId) return;
+    let cancelled = false;
 
-useEffect(() => {
-  if (!activeUserId) return;
-  fetchUserProfiles().then((remote) => {
-    if (remote.length === 0) return;
-    setUsers((local) => {
-      const remoteIds = new Set(remote.map((r) => r.id));
-      const localOnly = local.filter((u) => !remoteIds.has(u.id));
-      const merged = remote.map((r) => {
-        const l = local.find((u) => u.id === r.id);
-        return l ? { ...r, password: l.password } : r;
-      });
-      return [...merged, ...localOnly];
-    });
-  });
-}, [activeUserId]);
+    Promise.all([
+      fetchComplaints(),
+      fetchBookings(),
+      fetchUserProfiles(),
+      fetchTickets(),
+      fetchNotifications(),
+      fetchRules(),
+    ]).then(([remoteComplaints, remoteBookings, remoteUsers, remoteTickets, remoteNotifications, remoteRules]) => {
+      if (cancelled) return;
 
-useEffect(() => {
-  if (!activeUserId) return;
-  fetchTickets().then((remote) => {
-    if (remote.length === 0) return;
-    setTickets((local) => {
-      const remoteIds = new Set(remote.map((r) => r.id));
-      const localOnly = local.filter((t) => !remoteIds.has(t.id));
-      return [...remote, ...localOnly];
-    });
-  });
-}, [activeUserId]);
+      if (remoteComplaints.length > 0) {
+        setComplaints((local) => {
+          const remoteIds = new Set(remoteComplaints.map((r) => r.id));
+          return [...remoteComplaints, ...local.filter((c) => !remoteIds.has(c.id))];
+        });
+      }
 
-useEffect(() => {
-  if (!activeUserId) return;
-  fetchNotifications().then((remote) => {
-    if (remote.length === 0) return;
-    setNotifications((local) => {
-      const remoteIds = new Set(remote.map((r) => r.id));
-      const localOnly = local.filter((n) => !remoteIds.has(n.id));
-      return [...remote, ...localOnly];
-    });
-  });
-}, [activeUserId]);
+      if (remoteBookings.length > 0) {
+        setBookings((local) => {
+          const remoteIds = new Set(remoteBookings.map((r) => r.id));
+          return [...remoteBookings, ...local.filter((b) => !remoteIds.has(b.id))];
+        });
+      }
 
-useEffect(() => {
-  if (!activeUserId) return;
-  fetchRules().then((remote) => {
-    if (remote) setRules(remote);
-  });
-}, [activeUserId]);
+      if (remoteUsers.length > 0) {
+        setUsers((local) => {
+          const remoteIds = new Set(remoteUsers.map((r) => r.id));
+          const localOnly = local.filter((u) => !remoteIds.has(u.id));
+          const merged = remoteUsers.map((r) => {
+            const l = local.find((u) => u.id === r.id);
+            return l ? { ...r, password: l.password } : r;
+          });
+          return [...merged, ...localOnly];
+        });
+      }
+
+      if (remoteTickets.length > 0) {
+        setTickets((local) => {
+          const remoteIds = new Set(remoteTickets.map((r) => r.id));
+          return [...remoteTickets, ...local.filter((t) => !remoteIds.has(t.id))];
+        });
+      }
+
+      if (remoteNotifications.length > 0) {
+        setNotifications((local) => {
+          const remoteIds = new Set(remoteNotifications.map((r) => r.id));
+          return [...remoteNotifications, ...local.filter((n) => !remoteIds.has(n.id))];
+        });
+      }
+
+      if (remoteRules) {
+        setRules(remoteRules);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeUserId]);
 
   useEffect(() => {
     db.saveNotifications(notifications);

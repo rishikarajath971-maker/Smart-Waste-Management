@@ -72,7 +72,7 @@ export async function insertBooking(b: ServiceBooking): Promise<boolean> {
 }
 
 export async function fetchBookings(): Promise<ServiceBooking[]> {
-  const { data, error } = await supabase.from('bookings').select('*');
+  const { data, error } = await supabase.from('bookings').select('*').limit(500);
   if (error) {
     console.error('Supabase booking fetch failed:', error.message);
     return [];

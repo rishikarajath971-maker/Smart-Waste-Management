@@ -24,6 +24,8 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isSigningUp, setIsSigningUp] = useState(false);
 
   // Sign-up step state: 1 = Email & OTP, 2 = Password, Captcha, Terms & Role, 3 = Role Onboarding
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -59,44 +61,50 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
 
   const handleLogin = async (e: React.FormEvent) => {
   e.preventDefault();
-  const emailInput = loginEmail.trim().toLowerCase();
+  if (isLoggingIn) return;
+  setIsLoggingIn(true);
+  try {
+    const emailInput = loginEmail.trim().toLowerCase();
 
-  // 1. Try the real Supabase login first
-  const { ok } = await signInWithSupabase(emailInput, loginPassword);
-  if (ok) {
-    const profile = await fetchProfileByEmail(emailInput);
-    if (profile) {
-      if (profile.role !== loginRole) {
-        setLoginError('This account is registered under a different role. Please select the correct role.');
+    // 1. Try the real Supabase login first
+    const { ok } = await signInWithSupabase(emailInput, loginPassword);
+    if (ok) {
+      const profile = await fetchProfileByEmail(emailInput);
+      if (profile) {
+        if (profile.role !== loginRole) {
+          setLoginError('This account is registered under a different role. Please select the correct role.');
+          return;
+        }
+        if (!profile.approved && profile.role !== 'resident') {
+          setLoginError('Your account is pending Admin approval.');
+          return;
+        }
+        setLoginError('');
+        onLoginSuccess(profile);
         return;
       }
-      if (!profile.approved && profile.role !== 'resident') {
-        setLoginError('Your account is pending Admin approval.');
-        return;
-      }
-      setLoginError('');
-      onLoginSuccess(profile);
+    }
+
+    // 2. Fall back to the old local accounts
+    const found = users.find(
+      (u) =>
+        u.email.trim().toLowerCase() === emailInput &&
+        u.password === loginPassword &&
+        u.role === loginRole
+    );
+    if (!found) {
+      setLoginError('Invalid email, password, or selected role. Please check your credentials or sign up.');
       return;
     }
+    if (!found.approved && found.role !== 'resident') {
+      setLoginError('Your account is pending Admin approval.');
+      return;
+    }
+    setLoginError('');
+    onLoginSuccess(found);
+  } finally {
+    setIsLoggingIn(false);
   }
-
-  // 2. Fall back to the old local accounts
-  const found = users.find(
-    (u) =>
-      u.email.trim().toLowerCase() === emailInput &&
-      u.password === loginPassword &&
-      u.role === loginRole
-  );
-  if (!found) {
-    setLoginError('Invalid email, password, or selected role. Please check your credentials or sign up.');
-    return;
-  }
-  if (!found.approved && found.role !== 'resident') {
-    setLoginError('Your account is pending Admin approval.');
-    return;
-  }
-  setLoginError('');
-  onLoginSuccess(found);
 };
 
   const handleSendOtp = (e: React.FormEvent) => {
@@ -139,6 +147,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
 
   const handleCompleteSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSigningUp) return;
     if (!name.trim() || !phone.trim() || !address.trim()) {
       setSignupError('Please fill in Name, Phone Number, and Address.');
       return;
@@ -148,58 +157,63 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
       return;
     }
 
-    setSignupError('');
-    const { id: authId, error: authError } = await signUpWithSupabase(
-      email.trim().toLowerCase(),
-      password
-    );
-    if (authError || !authId) {
-      setSignupError(authError ?? 'Could not create the account. Please try again.');
-      return;
+    setIsSigningUp(true);
+    try {
+      setSignupError('');
+      const { id: authId, error: authError } = await signUpWithSupabase(
+        email.trim().toLowerCase(),
+        password
+      );
+      if (authError || !authId) {
+        setSignupError(authError ?? 'Could not create the account. Please try again.');
+        return;
+      }
+
+      const prefixMap: Record<UserRole, string> = {
+        resident: 'BLR-RES',
+        clearing_staff: 'BLR-CLR',
+        govt_worker: 'BLR-GOV',
+        driver: 'BLR-DRV',
+        admin: 'BLR-ADM',
+        partner: 'BLR-PRT',
+      };
+
+      const newUser: UserAccount = {
+        id: authId,
+        accountNumber: generateCode(prefixMap[finalRole]),
+        role: finalRole,
+        email: email.trim().toLowerCase(),
+        password,
+        name: name.trim(),
+        callingName: callingName.trim() || name.trim().split(' ')[0],
+        phone: phone.trim(),
+        address: address.trim(),
+        wardNumber: finalRole === 'resident' ? wardNumber : undefined,
+        assignedDriverName: finalRole === 'resident' && assignedDriverName.trim() ? assignedDriverName.trim() : undefined,
+        assignedDriverEmail: finalRole === 'resident' && assignedDriverEmail.trim() ? assignedDriverEmail.trim().toLowerCase() : undefined,
+        assignedWard: finalRole === 'driver' ? wardNumber : undefined,
+        vehicleNumber: finalRole === 'driver' && vehicleNumber.trim() ? vehicleNumber.trim() : undefined,
+        gpsActive: finalRole === 'driver' ? false : undefined,
+        approved: finalRole === 'resident' || finalRole === 'admin',
+        civicGrade: finalRole === 'resident' ? 4.5 : undefined,
+        gradeCount: finalRole === 'resident' ? 1 : undefined,
+        communityName: finalRole === 'partner' ? communityName || name.trim() : undefined,
+        serviceAreas: finalRole === 'partner' ? serviceAreas : undefined,
+        activities: finalRole === 'partner' ? activities : undefined,
+        serviceType: finalRole === 'partner' ? serviceType : undefined,
+        partnerCategory: finalRole === 'partner' ? partnerCategory : undefined,
+        partnerUpiId: finalRole === 'partner' ? partnerUpiId.trim() || undefined : undefined,
+      };
+
+      const saved = await insertUserProfile(newUser);
+      if (!saved) {
+        setSignupError('Account created, but the profile could not be saved. Check the console.');
+        return;
+      }
+      onRegisterSuccess(newUser);
+    } finally {
+      setIsSigningUp(false);
     }
-
-    const prefixMap: Record<UserRole, string> = {
-      resident: 'BLR-RES',
-      clearing_staff: 'BLR-CLR',
-      govt_worker: 'BLR-GOV',
-      driver: 'BLR-DRV',
-      admin: 'BLR-ADM',
-      partner: 'BLR-PRT',
-    };
-
-    const newUser: UserAccount = {
-            id: authId,
-      accountNumber: generateCode(prefixMap[finalRole]),
-      role: finalRole,
-      email: email.trim().toLowerCase(),
-      password,
-      name: name.trim(),
-      callingName: callingName.trim() || name.trim().split(' ')[0],
-      phone: phone.trim(),
-      address: address.trim(),
-      wardNumber: finalRole === 'resident' ? wardNumber : undefined,
-      assignedDriverName: finalRole === 'resident' && assignedDriverName.trim() ? assignedDriverName.trim() : undefined,
-      assignedDriverEmail: finalRole === 'resident' && assignedDriverEmail.trim() ? assignedDriverEmail.trim().toLowerCase() : undefined,
-      assignedWard: finalRole === 'driver' ? wardNumber : undefined,
-      vehicleNumber: finalRole === 'driver' && vehicleNumber.trim() ? vehicleNumber.trim() : undefined,
-      gpsActive: finalRole === 'driver' ? false : undefined,
-      approved: finalRole === 'resident' || finalRole === 'admin',
-      civicGrade: finalRole === 'resident' ? 4.5 : undefined,
-      gradeCount: finalRole === 'resident' ? 1 : undefined,
-      communityName: finalRole === 'partner' ? communityName || name.trim() : undefined,
-      serviceAreas: finalRole === 'partner' ? serviceAreas : undefined,
-      activities: finalRole === 'partner' ? activities : undefined,
-      serviceType: finalRole === 'partner' ? serviceType : undefined,
-      partnerCategory: finalRole === 'partner' ? partnerCategory : undefined,
-      partnerUpiId: finalRole === 'partner' ? partnerUpiId.trim() || undefined : undefined,
-    };
-
-        const saved = await insertUserProfile(newUser);
-    if (!saved) {
-      setSignupError('Account created, but the profile could not be saved. Check the console.');
-      return;
-    }
-    onRegisterSuccess(newUser);
   };
 
   const inputStyle: React.CSSProperties = {
@@ -391,6 +405,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
               )}
               <button
                 type="submit"
+                disabled={isLoggingIn}
                 style={{
                   width: '100%',
                   padding: '0.68rem',
@@ -400,11 +415,12 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
                   color: '#FFFFFF',
                   fontWeight: 600,
                   fontSize: '0.92rem',
-                  cursor: 'pointer',
+                  cursor: isLoggingIn ? 'not-allowed' : 'pointer',
+                  opacity: isLoggingIn ? 0.7 : 1,
                   marginTop: '0.25rem',
                 }}
               >
-                Continue to Dashboard
+                {isLoggingIn ? 'Signing in...' : 'Continue to Dashboard'}
               </button>
 
               {/* Collapsible Demo Accounts Drawer (Hidden by default for clean presentation) */}
@@ -819,6 +835,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
                 </button>
                 <button
                   type="submit"
+                  disabled={isSigningUp}
                   style={{
                     flex: 1,
                     padding: '0.65rem',
@@ -827,10 +844,11 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
                     backgroundColor: '#0F766E',
                     color: '#FFFFFF',
                     fontWeight: 600,
-                    cursor: 'pointer',
+                    cursor: isSigningUp ? 'not-allowed' : 'pointer',
+                    opacity: isSigningUp ? 0.7 : 1,
                   }}
                 >
-                  Create Account
+                  {isSigningUp ? 'Creating Account...' : 'Create Account'}
                 </button>
               </div>
             </form>

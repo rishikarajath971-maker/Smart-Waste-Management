@@ -112,6 +112,11 @@ function FollowVehicle({ position }: { position: [number, number] }) {
   return null;
 }
 
+const osrmRouteCache = new Map<
+  string,
+  { coords: [number, number][]; distanceKm: number; durationMin: number }
+>();
+
 function haversineKm(a: [number, number], b: [number, number]): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const R = 6371;
@@ -215,6 +220,7 @@ export function BengaluruMap({
     durationMin: number;
   } | null>(null);
   const lastRoutedRef = useRef<string | null>(null);
+  const lastOsrmFetchAtRef = useRef<number>(0);
 
   const dLat = driverPos?.[0];
   const dLng = driverPos?.[1];
@@ -222,7 +228,7 @@ export function BengaluruMap({
   const tLng = userTargetPos?.[1];
   const routeKey =
     dLat !== undefined && dLng !== undefined && tLat !== undefined && tLng !== undefined
-      ? `${dLat.toFixed(4)},${dLng.toFixed(4)}->${tLat.toFixed(4)},${tLng.toFixed(4)}`
+      ? `${dLat.toFixed(3)},${dLng.toFixed(3)}->${tLat.toFixed(3)},${tLng.toFixed(3)}`
       : null;
 
   useEffect(() => {
@@ -238,6 +244,17 @@ export function BengaluruMap({
     }
 
     if (lastRoutedRef.current === routeKey) return;
+
+    const cached = osrmRouteCache.get(routeKey);
+    if (cached) {
+      lastRoutedRef.current = routeKey;
+      setRoadRoute({ key: routeKey, ...cached });
+      return;
+    }
+
+    const now = Date.now();
+    if (now - lastOsrmFetchAtRef.current < 12000) return;
+    lastOsrmFetchAtRef.current = now;
     lastRoutedRef.current = routeKey;
 
     const controller = new AbortController();
@@ -252,12 +269,17 @@ export function BengaluruMap({
           const latLngs: [number, number][] = rawCoords.map(
             ([lng, lat]: [number, number]) => [lat, lng]
           );
-          setRoadRoute({
-            key: routeKey,
+          const entry = {
             coords: latLngs,
             distanceKm: Number(((route.distance || 0) / 1000).toFixed(2)),
             durationMin: Math.max(1, Math.round((route.duration || 0) / 60)),
-          });
+          };
+          if (osrmRouteCache.size >= 50) {
+            const oldestKey = osrmRouteCache.keys().next().value;
+            if (oldestKey) osrmRouteCache.delete(oldestKey);
+          }
+          osrmRouteCache.set(routeKey, entry);
+          setRoadRoute({ key: routeKey, ...entry });
         }
       })
       .catch((err) => {

@@ -43,7 +43,7 @@ export async function insertNotification(n: NotificationItem): Promise<boolean> 
 
 // The database only returns the logged-in user's own notifications.
 export async function fetchNotifications(): Promise<NotificationItem[]> {
-  const { data, error } = await supabase.from('notifications').select('*');
+  const { data, error } = await supabase.from('notifications').select('*').limit(200);
   if (error) {
     console.error('Supabase notification fetch failed:', error.message);
     return [];

@@ -63,7 +63,7 @@ export async function insertComplaint(c: Complaint): Promise<boolean> {
 }
 
 export async function fetchComplaints(): Promise<Complaint[]> {
-  const { data, error } = await supabase.from('complaints').select('*');
+  const { data, error } = await supabase.from('complaints').select('*').limit(500);
   if (error) {
     console.error('Supabase fetch failed:', error.message);
     return [];

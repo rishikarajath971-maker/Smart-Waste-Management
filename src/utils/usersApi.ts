@@ -125,7 +125,7 @@ export async function updateUserProfile(u: UserAccount): Promise<boolean> {
 }
 
 export async function fetchUserProfiles(): Promise<UserAccount[]> {
-  const { data, error } = await supabase.from('users').select('*');
+  const { data, error } = await supabase.from('users').select('*').limit(1000);
   if (error) {
     console.error('Supabase user fetch failed:', error.message);
     return [];
