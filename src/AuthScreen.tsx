@@ -261,7 +261,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
             </div>
             <div>
               <div style={{ fontWeight: 700, fontSize: '1.05rem', color: '#0F172A', lineHeight: 1.2 }}>
-                Bengaluru Civic Portal
+                NammaBin
               </div>
               <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
                 Smart Waste & Fleet Operations
@@ -628,7 +628,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
                   onChange={(e) => setTermsAccepted(e.target.checked)}
                   style={{ width: 'auto' }}
                 />
-                I agree to the Bengaluru Civic Portal Terms and Conditions.
+                I agree to the NammaBin Terms and Conditions.
               </label>
 
               {signupError && <p style={{ color: '#DC2626', fontSize: '0.82rem' }}>{signupError}</p>}

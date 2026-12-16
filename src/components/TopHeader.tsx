@@ -180,7 +180,7 @@ export function TopHeader({
               </div>
               <div>
                 <h1 className="text-sm font-bold tracking-tight leading-none">
-                  Namma Bengaluru Civic Ops
+                  NammaBin
                 </h1>
                 <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
                   <ShieldCheck className="w-3 h-3 text-emerald-600" />
