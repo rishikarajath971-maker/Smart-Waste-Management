@@ -148,6 +148,10 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
   const handleCompleteSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSigningUp) return;
+    if (finalRole === 'admin') {
+      setSignupError('Admin accounts cannot be created via sign up.');
+      return;
+    }
     if (!name.trim() || !phone.trim() || !address.trim()) {
       setSignupError('Please fill in Name, Phone Number, and Address.');
       return;
@@ -194,7 +198,7 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
         assignedWard: finalRole === 'driver' ? wardNumber : undefined,
         vehicleNumber: finalRole === 'driver' && vehicleNumber.trim() ? vehicleNumber.trim() : undefined,
         gpsActive: finalRole === 'driver' ? false : undefined,
-        approved: finalRole === 'resident' || finalRole === 'admin',
+        approved: finalRole === 'resident',
         civicGrade: finalRole === 'resident' ? 4.5 : undefined,
         gradeCount: finalRole === 'resident' ? 1 : undefined,
         communityName: finalRole === 'partner' ? communityName || name.trim() : undefined,
@@ -597,7 +601,6 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
                   <option value="resident">Resident</option>
                   <option value="clearing_staff">Support Staff</option>
                   <option value="driver">Waste Truck Driver</option>
-                  <option value="admin">Admin</option>
                   <option value="partner">Service & NGO Partner (Others)</option>
                 </select>
               </div>
