@@ -201,19 +201,28 @@ export function App() {
   void insertNotification(item);
 };
 
-  const activeUser = users.find((u) => u.id === activeUserId) || null;
+  const isAccountUsable = (u: UserAccount) => u.role === 'resident' || u.role === 'admin' || u.approved;
 
-const handleLoginSuccess = (loggedIn: UserAccount) => {
-  setUsers((prev) => (prev.some((u) => u.id === loggedIn.id) ? prev : [...prev, loggedIn]));
-  setDeviceAccountIds((prev) => (prev.includes(loggedIn.id) ? prev : [...prev, loggedIn.id]));
+  const rawActiveUser = users.find((u) => u.id === activeUserId) || null;
+  const activeUser = rawActiveUser && isAccountUsable(rawActiveUser) ? rawActiveUser : null;
+
+  const handleLoginSuccess = (loggedIn: UserAccount) => {
+    if (!isAccountUsable(loggedIn)) {
+      return;
+    }
+    setUsers((prev) => (prev.some((u) => u.id === loggedIn.id) ? prev : [...prev, loggedIn]));
+    setDeviceAccountIds((prev) => (prev.includes(loggedIn.id) ? prev : [...prev, loggedIn.id]));
     setActiveUserId(loggedIn.id);
     if (!defaultUserId) setDefaultUserId(loggedIn.id);
     setShowAccountModal(false);
   };
 
   const handleRegisterSuccess = (newUser: UserAccount) => {
-    setUsers((prev) => [...prev, newUser]);
-    setDeviceAccountIds((prev) => [...prev, newUser.id]);
+    setUsers((prev) => (prev.some((u) => u.id === newUser.id) ? prev : [...prev, newUser]));
+    if (!isAccountUsable(newUser)) {
+      return;
+    }
+    setDeviceAccountIds((prev) => (prev.includes(newUser.id) ? prev : [...prev, newUser.id]));
     setActiveUserId(newUser.id);
     if (!defaultUserId) setDefaultUserId(newUser.id);
   };
@@ -619,6 +628,11 @@ const handleUpdateRules = (updatedRules: PlatformRules) => {
           activeUserId={activeUser.id}
           defaultUserId={defaultUserId}
           onSwitchAccount={(id) => {
+            const target = users.find((u) => u.id === id);
+            if (!target || !isAccountUsable(target)) {
+              alert('This account is pending Admin approval and cannot be used yet.');
+              return;
+            }
             setActiveUserId(id);
             setShowAccountModal(false);
           }}

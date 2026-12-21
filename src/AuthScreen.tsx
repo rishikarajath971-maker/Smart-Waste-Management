@@ -214,6 +214,21 @@ export function AuthScreen({ users, onLoginSuccess, onRegisterSuccess, onDeleteU
         setSignupError('Account created, but the profile could not be saved. Check the console.');
         return;
       }
+      if (!newUser.approved && newUser.role !== 'resident') {
+        setMode('login');
+        setStep(1);
+        setOtpVerified(false);
+        setPassword('');
+        setCaptchaAnswer('');
+        setCaptchaChallenge(createCaptchaChallenge());
+        setTermsAccepted(false);
+        setLoginRole(newUser.role);
+        setLoginEmail(newUser.email);
+        setLoginPassword('');
+        setLoginError('Account created, but it is pending Admin approval. You cannot use this account until an Admin approves it.');
+        onRegisterSuccess(newUser);
+        return;
+      }
       onRegisterSuccess(newUser);
     } finally {
       setIsSigningUp(false);
