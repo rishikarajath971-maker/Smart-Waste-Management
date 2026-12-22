@@ -48,7 +48,7 @@ export async function insertTicket(t: ScoreTicket): Promise<boolean> {
 }
 
 export async function fetchTickets(): Promise<ScoreTicket[]> {
-  const { data, error } = await supabase.from('score_tickets').select('*');
+  const { data, error } = await supabase.from('score_tickets').select('*').limit(500);
   if (error) {
     console.error('Supabase ticket fetch failed:', error.message);
     return [];
